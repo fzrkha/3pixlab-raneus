@@ -19,6 +19,7 @@ return new class extends Migration
             $table->string('no_telp', 16);
             $table->text('alamat')->nullable();
             $table->date('tanggal');
+            $table->time('waktu');
             $table->bigInteger('dp_nominal');
 
             $table->string('id_package', 6);
