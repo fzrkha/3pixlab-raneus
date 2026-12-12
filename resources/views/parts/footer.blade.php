@@ -44,7 +44,7 @@
         }
 
         .footer-bottom {
-            background-color: var(--main-dark);
+            background-color: var(--main-blue);
             text-align: center;
             padding: 12px 0;
             margin-top: 40px;
