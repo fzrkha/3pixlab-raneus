@@ -22,4 +22,5 @@ Route::middleware(['auth', 'noCache'])->group(function() {
     Route::get('/logout', [SesiController::class, 'logout']);
 
     Route::get('/admin', [AdminController::class, 'index']);
+    Route::resource('/admin/admins', ManageAdminController::class);
 });
