@@ -23,7 +23,7 @@
         }
     </style>
 
-    <nav class="navbar navbar-expand-lg navbar-main mt-3 mb-5">
+    <nav class="navbar navbar-expand-lg navbar-main mt-3 mb-4 sticky-top">
         <div class="container-fluid px-4">
 
             <!-- Logo -->
@@ -45,13 +45,13 @@
             <div class="collapse navbar-collapse" id="navbarMenu">
                 <ul class="navbar-nav mx-auto gap-lg-4">
                     <li class="nav-item">
-                        <a class="nav-link active" href="#">HOME</a>
+                        <a class="nav-link {{ request()->is('/') ? 'active' : '' }}" href="/">HOME</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="#">ORDER</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="#">PACKAGE</a>
+                        <a class="nav-link {{ request()->is('package*') ? 'active' : '' }}" href="/package">PACKAGE</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="#">CHECK</a>

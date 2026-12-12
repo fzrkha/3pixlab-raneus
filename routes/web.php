@@ -12,6 +12,7 @@ use App\Http\Controllers\ManageAdminController;
 
 Route::middleware('guest', 'noCache')->group(function () {
     Route::get('/', [MainController::class, 'index']);
+    Route::get('/package', [MainController::class, 'package']);
 
 
     Route::get('/saya-admin', [SesiController::class, 'index'])->name('login');
