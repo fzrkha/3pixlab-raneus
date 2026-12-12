@@ -1,0 +1,15 @@
+:root{
+    --main-blue: #394D96;
+    --main-dark: #25356D;
+    --main-pink: #E63F89;
+}
+
+body {
+    margin: 0;
+    background-color: var(--main-blue);
+}
+
+.bg-main {
+    background-color: var(--main-blue);
+    min-height: 100vh;
+}
