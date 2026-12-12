@@ -277,6 +277,10 @@
                             <a href="#" class="package-detail">
                                 Detail
                             </a>
+
+                            <a href="/booking" class="btn btn-success mt-2">
+                                Pesan
+                            </a>
                         </div>
 
                     </div>
