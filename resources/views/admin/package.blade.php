@@ -130,10 +130,57 @@
             flex: 0 0 160px;
         }
 
+        .package-grid {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 24px;
+        }
+
+        .package-desc-wrapper {
+            min-height: 72px;
+        }
+
+        .package-desc {
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .package-desc.show {
+            display: block;
+        }
+
+        .btn-show-desc {
+            color: var(--main-blue);
+            font-size: 12px;
+            font-weight: 600;
+            border: none;
+            background: none;
+            padding: 0;
+            margin-top: 3px;
+        }
+
+        .btn-show-desc:hover {
+            color: var(--main-pink);
+        }
+
+        @media (max-width: 1199.98px) {
+            .package-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+
         @media (max-width: 991.98px) {
             .manage-content {
                 margin-left: 0;
                 padding: 20px !important;
+            }
+        }
+
+        @media (max-width: 767.98px) {
+            .package-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
             }
         }
 
@@ -162,6 +209,10 @@
             .filter-select {
                 width: 100%;
                 flex: 1;
+            }
+
+            .package-grid {
+                grid-template-columns: 1fr;
             }
         }
     </style>
@@ -242,11 +293,11 @@
         </div>
 
         {{-- Daftar Paket --}}
-        <div class="row g-4">
+        <div class="package-grid">
 
             @forelse ($packages as $package)
 
-                <div class="col-xl-6 col-12">
+                <div>
                     <div class="package-card">
 
                         {{-- Foto Paket --}}
@@ -285,10 +336,20 @@
                                 {{ $package->pengguna->nama ?? '-' }}
                             </p>
 
-                            <p>
+                            <p class="mb-1">
                                 <strong>Deskripsi:</strong>
-                                {{ $package->desc_package }}
                             </p>
+
+                            <div class="package-desc-wrapper">
+                                <div class="package-desc" id="desc{{ $package->id_package }}">
+                                    {{ $package->desc_package }}
+                                </div>
+
+                                <button type="button" class="btn-show-desc"
+                                    onclick="toggleDesc('{{ $package->id_package }}', this)">
+                                    Show More
+                                </button>
+                            </div>
 
                         </div>
 
@@ -590,5 +651,23 @@
     </div>
 
 </div>
+
+<script>
+    document.querySelectorAll('.package-desc').forEach(desc => {
+        if (desc.scrollHeight <= desc.clientHeight) {
+            desc.nextElementSibling.style.visibility = 'hidden';
+        }
+    });
+
+    function toggleDesc(id, button) {
+        const desc = document.getElementById('desc' + id);
+
+        desc.classList.toggle('show');
+
+        button.textContent = desc.classList.contains('show')
+            ? 'Show Less'
+            : 'Show More';
+    }
+</script>
 
 @endsection
