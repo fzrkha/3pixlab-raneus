@@ -19,6 +19,7 @@ return new class extends Migration
 
             $table->text('response');
             $table->enum('status', ['accepted', 'declined']);
+            $table->enum('status1', ['ongoing', 'cleared']);
 
             $table->foreign('id_reqbook')
                   ->references('id_reqbook')

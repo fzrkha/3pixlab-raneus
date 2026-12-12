@@ -91,7 +91,7 @@
                 <a href="/admin/profil" style="text-decoration:none">
                     <span class="text-white">{{ Auth::user()->nama }}</span>
 
-                    <img src="{{ asset('images/default.png') }}"
+                    <img src="{{ asset('img/' . Auth::user()->profile) }}"
                             width="45" height="45"
                             class="rounded-circle ms-2">
                 </a>

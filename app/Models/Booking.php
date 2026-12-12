@@ -18,7 +18,8 @@ class Booking extends Model
         'id_reqbook',
         'username',
         'response',
-        'status'
+        'status',
+        'status1'
     ];
 
     public function reqBooking()

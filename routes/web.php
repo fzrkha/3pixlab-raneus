@@ -23,4 +23,6 @@ Route::middleware(['auth', 'noCache'])->group(function() {
 
     Route::get('/admin', [AdminController::class, 'index']);
     Route::resource('/admin/admins', ManageAdminController::class);
+    Route::get('/admin/booking', [BookingController::class, 'index']);
+    Route::resource('/admin/package', PackageController::class);
 });

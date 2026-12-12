@@ -173,7 +173,7 @@
                 <a href="/admin/profil" style="text-decoration:none">
                     <span class="text-white">{{ Auth::user()->nama }}</span>
 
-                    <img src="{{ asset('images/default.png') }}"
+                    <img src="{{ asset('img/' . Auth::user()->profile) }}"
                             width="45" height="45"
                             class="rounded-circle ms-2">
                 </a>
@@ -196,14 +196,12 @@
                 </button>
             </form>
 
-            @auth
-                @if (Auth::user()->level == 'superadmin')
-                    <button type="button" class="btn-add border-0"
-                        data-bs-toggle="modal" data-bs-target="#modalTambahAdmin">
-                        <i class="bi bi-plus-lg"></i> Tambah Admin
-                    </button>
-                @endif
-            @endauth
+            @if (Auth::user()->level == 'superadmin')
+                <button type="button" class="btn-add border-0"
+                    data-bs-toggle="modal" data-bs-target="#modalTambahAdmin">
+                    <i class="bi bi-plus-lg"></i> Tambah Admin
+                </button>
+            @endif
         </div>
 
         {{-- Daftar Admin --}}
@@ -218,9 +216,7 @@
                         <div class="d-flex align-items-center gap-3 mb-4">
 
                             <img
-                                src="{{ $pengguna->profile
-                                    ? asset('storage/' . $pengguna->profile)
-                                    : asset('images/default.png') }}"
+                                src="{{ asset('img/' . $pengguna->profile) }}"
                                 class="admin-profile"
                                 alt="Foto Profil">
 
@@ -259,27 +255,25 @@
                             </p>
                         </div>
 
-                        @auth
-                            @if (Auth::user()->level == 'superadmin')           
-                                <hr>
+                        @if (Auth::user()->level == 'superadmin')           
+                            <hr>
 
-                                {{-- Tombol Aksi --}}
-                                <div class="d-flex justify-content-end gap-2">
+                            {{-- Tombol Aksi --}}
+                            <div class="d-flex justify-content-end gap-2">
 
-                                    <button type="button" class="btn-edit border-0"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#modalEdit{{ $loop->index }}">
-                                        <i class="bi bi-pencil-square"></i> Edit
-                                    </button>
+                                <button type="button" class="btn-edit border-0"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#modalEdit{{ $loop->index }}">
+                                    <i class="bi bi-pencil-square"></i> Edit
+                                </button>
 
-                                    <button type="button" class="btn-delete"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#modalHapus{{ $pengguna->username }}">
-                                        <i class="bi bi-trash"></i> Hapus
-                                    </button>
-                                </div>
-                            @endif
-                        @endauth
+                                <button type="button" class="btn-delete"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#modalHapus{{ $pengguna->username }}">
+                                    <i class="bi bi-trash"></i> Hapus
+                                </button>
+                            </div>
+                        @endif
                     </div>
                 </div>
 

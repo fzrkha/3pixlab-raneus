@@ -119,7 +119,7 @@
                 <span>Dashboard</span>
             </a>
 
-            <a href="#" class="sidebar-link">
+            <a href="/admin/booking" class="sidebar-link">
                 <i class="bi bi-envelope"></i>
                 <span>Booking</span>
             </a>
@@ -134,7 +134,7 @@
                 <span>Event</span>
             </a>
 
-            <a href="#" class="sidebar-link">
+            <a href="/admin/package" class="sidebar-link">
                 <i class="bi bi-box"></i>
                 <span>Paket</span>
             </a>
