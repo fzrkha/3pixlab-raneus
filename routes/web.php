@@ -23,6 +23,13 @@ Route::middleware(['auth', 'noCache'])->group(function() {
 
     Route::get('/admin', [AdminController::class, 'index']);
     Route::resource('/admin/admins', ManageAdminController::class);
+
     Route::get('/admin/booking', [BookingController::class, 'index']);
+
+    Route::get('/admin/package/img', [PackageController::class, 'gallery']);
+    Route::post('/admin/package/img', [PackageController::class, 'storeImage']);
+    Route::delete('/admin/package/img/{id}', [PackageController::class, 'destroyImage']);
+    Route::put('/admin/package/img/{id}', [PackageController::class, 'updateImage']);
+    Route::put('/admin/package/img/{id}/utama', [PackageController::class, 'updateMainImage']);
     Route::resource('/admin/package', PackageController::class);
 });

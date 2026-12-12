@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Package;
+use App\Models\GambarHasil;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 
@@ -42,6 +43,109 @@ class PackageController extends Controller
             ->withQueryString();
 
         return view('admin.package', compact('packages'));
+    }
+
+    public function gallery(Request $request)
+    {
+        $idPackage = array_key_first($request->query());
+
+        $package = Package::with('gambarHasil')->findOrFail($idPackage);
+
+        return view('admin.package_img', compact('package'));
+    }
+
+    public function storeImage(Request $request)
+    {
+        $request->validate([
+            'id_package' => 'required|exists:packages,id_package',
+            'pict'       => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'alt'        => 'required|string|max:255',
+        ]);
+
+        $idPackage = $request->id_package;
+        $folder = public_path('img/package/' . $idPackage);
+
+        if (!is_dir($folder)) {
+            mkdir($folder, 0755, true);
+        }
+
+        $imageName = $request->file('pict')->hashName();
+
+        $request->file('pict')->move($folder, $imageName);
+
+        do {
+            $idPict = Str::upper(Str::random(6));
+        } while (GambarHasil::where('id_pict', $idPict)->exists());
+
+        GambarHasil::create([
+            'id_pict'    => $idPict,
+            'pict'       => 'package/' . $idPackage . '/' . $imageName,
+            'alt'        => $request->alt,
+            'id_package' => $idPackage,
+        ]);
+
+        return redirect('/admin/package/img?' . $idPackage)
+            ->with('success', 'Gambar berhasil ditambahkan!');
+    }
+
+    public function destroyImage(string $id)
+    {
+        $gambar = GambarHasil::findOrFail($id);
+
+        $idPackage = $gambar->id_package;
+        $package = Package::findOrFail($idPackage);
+
+        // Cegah penghapusan gambar utama
+        if ($package->pict_package == $gambar->pict) {
+            return redirect('/admin/package/img?' . $idPackage)
+                ->with('error', 'Gambar utama tidak bisa dihapus!');
+        }
+
+        // Hapus file gambar
+        $file = public_path('img/' . $gambar->pict);
+
+        if (file_exists($file)) {
+            unlink($file);
+        }
+
+        $gambar->delete();
+
+        return redirect('/admin/package/img?' . $idPackage)
+            ->with('success', 'Gambar berhasil dihapus!');
+    }
+
+    public function updateImage(Request $request, string $id)
+    {
+        $gambar = GambarHasil::findOrFail($id);
+
+        $request->validate([
+            'alt' => 'required|string|max:255',
+        ]);
+
+        $gambar->update([
+            'alt' => $request->alt,
+        ]);
+
+        return redirect('/admin/package/img?' . $gambar->id_package)
+            ->with('success', 'Deskripsi gambar berhasil diperbarui!');
+    }
+
+    public function updateMainImage(Request $request, string $id)
+    {
+        $request->validate([
+            'is_main' => 'required|accepted',
+        ]);
+
+        $gambar = GambarHasil::findOrFail($id);
+
+        $package = Package::findOrFail($gambar->id_package);
+
+        $package->update([
+            'pict_package' => $gambar->pict,
+        ]);
+
+        return redirect('/admin/package/img?' . $gambar->id_package)
+            ->with('success', 'Gambar utama berhasil diperbarui!');
     }
 
     /**
@@ -95,6 +199,19 @@ class PackageController extends Controller
             'code'         => $request->code,
         ]);
 
+        // Generate ID Gambar
+        do {
+            $idPict = Str::upper(Str::random(6));
+        } while (GambarHasil::where('id_pict', $idPict)->exists());
+
+        // Simpan gambar ke tabel gambar_hasil
+        GambarHasil::create([
+            'id_pict'    => $idPict,
+            'pict'       => 'package/' . $idPackage . '/' . $imageName,
+            'alt'        => $request->package,
+            'id_package' => $idPackage,
+        ]);
+
         return redirect('/admin/package')
             ->with('success', 'Paket berhasil ditambahkan!');
     }
@@ -129,7 +246,6 @@ class PackageController extends Controller
             'price'        => 'required|integer|min:0',
             'status'       => 'required|in:available,unavailable',
             'desc_package' => 'required|string',
-            'pict_package' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
         $data = [
@@ -139,28 +255,6 @@ class PackageController extends Controller
             'status'       => $request->status,
             'desc_package' => $request->desc_package,
         ];
-
-        // Jika ada gambar baru
-        if ($request->hasFile('pict_package')) {
-            $folder = public_path('img/package/' . $id);
-
-            if (!is_dir($folder)) {
-                mkdir($folder, 0755, true);
-            }
-
-            $imageName = $request->file('pict_package')->hashName();
-
-            $request->file('pict_package')->move($folder, $imageName);
-
-            // Hapus gambar lama
-            $oldImage = public_path('img/' . $package->pict_package);
-
-            if (file_exists($oldImage)) {
-                unlink($oldImage);
-            }
-
-            $data['pict_package'] = 'package/' . $id . '/' . $imageName;
-        }
 
         $package->update($data);
 
@@ -174,6 +268,9 @@ class PackageController extends Controller
     public function destroy(string $id)
     {
         $package = Package::findOrFail($id);
+
+        // Hapus seluruh data galeri dari tabel gambar_hasil
+        $package->gambarHasil()->delete();
 
         // Hapus seluruh folder gambar paket
         $folder = public_path('img/package/' . $id);

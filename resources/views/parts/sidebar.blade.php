@@ -134,7 +134,7 @@
                 <span>Event</span>
             </a>
 
-            <a href="/admin/package" class="sidebar-link">
+            <a href="/admin/package" class="sidebar-link {{ request()->is('admin/package*') ? 'active' : '' }}">
                 <i class="bi bi-box"></i>
                 <span>Paket</span>
             </a>

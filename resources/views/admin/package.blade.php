@@ -358,7 +358,7 @@
                         {{-- Tombol Aksi --}}
                         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
 
-                            <a href="#"
+                            <a href="{{ url('/admin/package/img?' . $package->id_package) }}"
                                 class="btn-gallery">
                                 <i class="bi bi-images"></i>
                                 Galeri ({{ $package->gambarHasil->count() }})
@@ -402,7 +402,7 @@
                             </div>
 
                             <form action="{{ url('/admin/package/' . $package->id_package) }}"
-                                method="POST" enctype="multipart/form-data">
+                                method="POST">
 
                                 @csrf
                                 @method('PUT')
@@ -454,23 +454,6 @@
                                             <textarea name="desc_package"
                                                 class="form-control" rows="4"
                                                 required>{{ $package->desc_package }}</textarea>
-                                        </div>
-
-                                        <div class="col-12">
-                                            <label class="form-label fw-semibold">
-                                                Foto Utama Paket
-                                            </label>
-
-                                            <div class="mb-2">
-                                                <img src="{{ asset('img/' . $package->pict_package) }}"
-                                                    width="120" class="rounded">
-                                            </div>
-
-                                            <input type="file" name="pict_package"
-                                                class="form-control" accept="image/*">
-                                            <small class="text-muted">
-                                                Kosongkan jika tidak ingin mengganti foto.
-                                            </small>
                                         </div>
 
                                     </div>
