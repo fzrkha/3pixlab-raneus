@@ -15,7 +15,7 @@
         background-color: #FFFFFF;
         width: 100%;
         max-width: 450px;
-        padding: 40px;
+        padding: 30px;
         border-radius: 20px;
         color: var(--main-dark);
     }
@@ -58,7 +58,7 @@
 
         <h3 class="text-center fw-bold mb-4">3pixlab</h3>
 
-        <form action="/login" method="POST">
+        <form action="" method="POST">
             @csrf
 
             <div class="mb-3">
@@ -77,6 +77,9 @@
                 <button type="submit" class="btn-login">
                     LOGIN
                 </button>
+                <p class="mt-2">
+                    <a href="/" style="text-decoration:none; color: var(--main-pink)">Back</a>
+                </p>
             </div>
 
         </form>

@@ -1,7 +1,7 @@
-@extends('layouts.admin')
-@section('title', 'Home')
+@extends('layouts.app')
+@section('title', 'Dashboard')
 @section('content')
 <div class="container">
-    Y
+    <a href="/logout" class="btn btn-danger">Logout</a>
 </div>
 @endsection

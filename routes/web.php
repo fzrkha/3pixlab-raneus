@@ -10,6 +10,16 @@ use App\Http\Controllers\PackageController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\ManageAdminController;
 
-Route::get('/', [MainController::class, 'index']);
+Route::middleware('guest', 'noCache')->group(function () {
+    Route::get('/', [MainController::class, 'index']);
 
-Route::get('/saya-admin', [SesiController::class, 'index']);
+
+    Route::get('/saya-admin', [SesiController::class, 'index'])->name('login');
+    Route::post('/saya-admin', [SesiController::class, 'login']);
+});
+
+Route::middleware(['auth', 'noCache'])->group(function() {
+    Route::get('/logout', [SesiController::class, 'logout']);
+
+    Route::get('/admin', [AdminController::class, 'index']);
+});

@@ -12,10 +12,19 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->alias([
+            'cekUser' => \App\Http\Middleware\UserCheck::class,
+            'noCache' => \App\Http\Middleware\PreventBackHistory::class,
+        ]);
+
+        $middleware->redirectUsersTo(function (Request $request) {
+            if ($request->user()->level == 'superadmin' || $request->user()->level == 'admin') {
+                return '/admin';
+            }
+
+            return '/';
+        });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
-        );
+        //
     })->create();
