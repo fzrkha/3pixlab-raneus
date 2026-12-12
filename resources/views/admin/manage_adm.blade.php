@@ -368,7 +368,7 @@
 
                                     <button type="submit" class="btn text-white"
                                         style="background-color:var(--main-blue)">
-                                        <i class="bi bi-save"></i> Simpan Perubahan
+                                        Simpan Perubahan
                                     </button>
                                 </div>
 
@@ -424,7 +424,7 @@
 
                                     <button type="submit" class="btn text-white"
                                         style="background-color:var(--main-pink)">
-                                        <i class="bi bi-trash"></i> Ya, Hapus
+                                        Ya, Hapus
                                     </button>
 
                                 </form>
@@ -527,7 +527,7 @@
 
                         <button type="submit" class="btn text-white"
                             style="background-color:var(--main-pink)">
-                            <i class="bi bi-plus-lg"></i> Simpan Admin
+                            Simpan Admin
                         </button>
                     </div>
 
