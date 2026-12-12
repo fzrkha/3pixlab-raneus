@@ -48,7 +48,7 @@
                         <a class="nav-link active" href="#">HOME</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="#">FORM</a>
+                        <a class="nav-link" href="#">ORDER</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="#">PACKAGE</a>

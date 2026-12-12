@@ -95,7 +95,7 @@
             </div>
         </div>
 
-        <div class="footer-bottom">
+        <div class="footer-bottom pb-3">
             <p class="mb-0">
                 @if (date('Y') == 2026)
                     &copy;2026 3pixlab &times; Raneus Team

@@ -11,3 +11,5 @@ use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\ManageAdminController;
 
 Route::get('/', [MainController::class, 'index']);
+
+Route::get('/saya-admin', [SesiController::class, 'index']);
