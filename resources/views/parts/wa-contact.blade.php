@@ -25,7 +25,7 @@
     }
 </style>
 
-<a href="https://wa.me/6289678012718"
+<a href="https://wa.me/6285249917534"
    class="whatsapp-float"
    target="_blank"
    rel="noopener noreferrer">
