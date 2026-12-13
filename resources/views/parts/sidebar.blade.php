@@ -129,7 +129,7 @@
                 <span>Pesanan Ditolak</span>
             </a>
 
-            <a href="#" class="sidebar-link">
+            <a href="/admin/event" class="sidebar-link">
                 <i class="bi bi-calendar-event"></i>
                 <span>Event</span>
             </a>

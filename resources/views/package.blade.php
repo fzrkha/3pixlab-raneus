@@ -278,7 +278,7 @@
                                 Detail
                             </a>
 
-                            <a href="/booking" class="btn btn-success mt-2">
+                            <a href="{{ route('booking.form', ['package' => $package->id_package]) }}" class="btn btn-success mt-2">
                                 Pesan
                             </a>
                         </div>

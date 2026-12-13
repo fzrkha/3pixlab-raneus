@@ -260,6 +260,26 @@
                             <i class="bi bi-eye"></i> Tampilkan Data
                         </a>
 
+                        {{-- Siapkan URL Template Google Calendar (Tanpa Login API) --}}
+                        @php
+                            $tglEvent = \Carbon\Carbon::parse($booking->reqBooking->tanggal)->format('Ymd');
+                            $jamMulai = \Carbon\Carbon::parse($booking->reqBooking->waktu);
+                            $jamSelesai = $jamMulai->copy()->addHours(2); // Estimasi durasi sesi 2 jam
+                            $gcalDates = $tglEvent . 'T' . $jamMulai->format('His') . '/' . $tglEvent . 'T' . $jamSelesai->format('His');
+
+                            $gcalUrl = 'https://calendar.google.com/calendar/render?' . http_build_query([
+                                'action' => 'TEMPLATE',
+                                'text' => 'Sesi Foto 3PIXLAB - ' . $booking->reqBooking->nama,
+                                'dates' => $gcalDates,
+                                'details' => "Invoice: {$booking->reqBooking->invoice}\nNo. Telp: {$booking->reqBooking->no_telp}\nDP: Rp" . number_format($booking->reqBooking->dp_nominal, 0, ',', '.'),
+                                'location' => $booking->reqBooking->alamat ?? 'Studio 3PIXLAB',
+                            ]);
+                        @endphp
+
+                        <a href="{{ $gcalUrl }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary w-100 rounded-3 mb-2" style="font-size: 13px;">
+                            <i class="bi bi-calendar-plus"></i> Ekspor ke Google Calendar
+                        </a>
+
                         <div class="row g-2">
                             <div class="col-6">
                                 <button type="button" class="btn-cancel">

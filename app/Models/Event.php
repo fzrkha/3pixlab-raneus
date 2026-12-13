@@ -15,6 +15,7 @@ class Event extends Model
 
     protected $fillable = [
         'id_event',
+        'nama_event',
         'tanggal',
         'username',
         'jenis_event',
