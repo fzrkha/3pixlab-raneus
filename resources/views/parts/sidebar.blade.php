@@ -119,12 +119,22 @@
                 <span>Dashboard</span>
             </a>
 
-            <a href="/admin/booking" class="sidebar-link">
+            <a href="/admin/request" class="sidebar-link {{ request()->is('admin/request*') ? 'active' : '' }}">
+                <i class="bi bi-envelope-paper"></i>
+                <span>Request Booking</span>
+            </a>
+
+            <a href="/admin/booking" class="sidebar-link {{ request()->is('admin/booking*') ? 'active' : '' }}">
                 <i class="bi bi-envelope"></i>
                 <span>Booking</span>
             </a>
 
-            <a href="#" class="sidebar-link">
+            <a href="/admin/pesanan-diterima" class="sidebar-link{{ request()->is('admin/pesanan-diterima*') ? 'active' : '' }}">
+                <i class="bi bi-check-circle"></i>
+                <span>Pesanan Diterima</span>
+            </a>
+
+            <a href="/admin/pesanan-ditolak" class="sidebar-link {{ request()->is('admin/pesanan-ditolak*') ? 'active' : '' }}">
                 <i class="bi bi-dash-circle"></i>
                 <span>Pesanan Ditolak</span>
             </a>

@@ -255,50 +255,35 @@
 
                         <hr>
 
+                       <hr>
+
                         {{-- Tombol Aksi --}}
-                        <a href="#" class="btn-detail">
-                            <i class="bi bi-eye"></i> Tampilkan Data
-                        </a>
-
-                        {{-- Siapkan URL Template Google Calendar (Tanpa Login API) --}}
-                        @php
-                            $tglEvent = \Carbon\Carbon::parse($booking->reqBooking->tanggal)->format('Ymd');
-                            $jamMulai = \Carbon\Carbon::parse($booking->reqBooking->waktu);
-                            $jamSelesai = $jamMulai->copy()->addHours(2); // Estimasi durasi sesi 2 jam
-                            $gcalDates = $tglEvent . 'T' . $jamMulai->format('His') . '/' . $tglEvent . 'T' . $jamSelesai->format('His');
-
-                            $gcalUrl = 'https://calendar.google.com/calendar/render?' . http_build_query([
-                                'action' => 'TEMPLATE',
-                                'text' => 'Sesi Foto 3PIXLAB - ' . $booking->reqBooking->nama,
-                                'dates' => $gcalDates,
-                                'details' => "Invoice: {$booking->reqBooking->invoice}\nNo. Telp: {$booking->reqBooking->no_telp}\nDP: Rp" . number_format($booking->reqBooking->dp_nominal, 0, ',', '.'),
-                                'location' => $booking->reqBooking->alamat ?? 'Studio 3PIXLAB',
-                            ]);
-                        @endphp
-
-                        <a href="{{ $gcalUrl }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary w-100 rounded-3 mb-2" style="font-size: 13px;">
-                            <i class="bi bi-calendar-plus"></i> Ekspor ke Google Calendar
-                        </a>
-
                         <div class="row g-2">
                             <div class="col-6">
-                                <button type="button" class="btn-cancel">
+                                <button type="button"
+                                    class="btn-cancel"
+                                    data-id="{{ $booking->id_booking }}"
+                                    data-nama="{{ $booking->reqBooking->nama }}"
+                                    data-invoice="{{ $booking->reqBooking->invoice }}"
+                                    data-dp="{{ $booking->reqBooking->dp_nominal }}"
+                                    onclick="openCancelBookingModal(this.dataset)">
                                     <i class="bi bi-x-circle"></i> Batalkan
                                 </button>
                             </div>
 
                             <div class="col-6">
-                                <button type="button" class="btn-finish">
+                                <button type="button"
+                                    class="btn-finish"
+                                    data-id="{{ $booking->id_booking }}"
+                                    data-nama="{{ $booking->reqBooking->nama }}"
+                                    data-invoice="{{ $booking->reqBooking->invoice }}"
+                                    onclick="openFinishBookingModal(this.dataset)">
                                     <i class="bi bi-check-circle"></i> Selesaikan
                                 </button>
                             </div>
                         </div>
 
-                    </div>
-                </div>
-
             @empty
-
                 <div class="col-12">
                     <div class="booking-card text-center">
                         <i class="bi bi-calendar-x fs-1"></i>
@@ -318,4 +303,138 @@
     </div>
 </div>
 
+{{-- Modal Batalkan Booking (Hitung Otomatis Refund 50% Klien vs 100% Studio) --}}
+<div class="modal fade" id="modalBatalkanBooking" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0">
+            <div class="modal-header text-white rounded-top-4" style="background-color: var(--main-dark);">
+                <h5 class="modal-title fw-bold">Batalkan Booking</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4" style="color: var(--main-dark);">
+                <p class="small mb-3">
+                    Klien: <strong id="cancelKlienNama">-</strong> (<span id="cancelInvoice">-</span>)<br>
+                    Total DP Terbayar: <strong id="cancelDpTotal">Rp0</strong>
+                </p>
+
+                <form id="formCancelBooking" method="POST">
+                    @csrf
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Pihak yang Membatalkan</label>
+                        <select name="pihak_pembatal" id="selectPihakPembatal" class="form-select form-select-sm" required>
+                            <option value="klien">Klien Membatalkan (Refund 50% DP)</option>
+                            <option value="studio">Studio Membatalkan (Refund 100% DP)</option>
+                        </select>
+                    </div>
+
+                    {{-- Ringkasan Perhitungan Refund & Pemasukan Studio --}}
+                    <div class="p-3 rounded-3 mb-3 small" style="background-color: #FEF2F2; border-left: 4px solid #DC2626;">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span>Wajib Refund ke Klien:</span>
+                            <strong class="text-danger" id="calcRefundKlien">Rp0</strong>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <span>Pemasukan Studio (Laporan Gagal):</span>
+                            <strong class="text-success" id="calcPemasukanStudio">Rp0</strong>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Alasan Pembatalan</label>
+                        <textarea name="notes" id="cancelNotesInput" rows="3" class="form-control form-control-sm"
+                            placeholder="Tuliskan alasan pembatalan pesanan..." required></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-danger w-100 rounded-pill fw-semibold">
+                        Konfirmasi Pembatalan & Masuk Laporan Gagal
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- Modal Selesaikan Booking --}}
+<div class="modal fade" id="modalSelesaikanBooking" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0">
+            <div class="modal-header text-white rounded-top-4" style="background-color: var(--main-pink);">
+                <h5 class="modal-title fw-bold">Selesaikan Booking</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4" style="color: var(--main-dark);">
+                <p class="small mb-3">
+                    Klien: <strong id="finishKlienNama">-</strong> (<span id="finishInvoice">-</span>)
+                </p>
+
+                <form id="formFinishBooking" method="POST">
+                    @csrf
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Tautan / Nama Soft File Hasil Foto</label>
+                        <input type="text" name="soft_file" class="form-control form-control-sm"
+                            placeholder="Contoh: https://drive.google.com/...">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Catatan Transaksi (Opsional)</label>
+                        <textarea name="notes" rows="2" class="form-control form-control-sm"
+                            placeholder="Contoh: Pelunasan lunas via transfer/tunai..."></textarea>
+                    </div>
+
+                    <button type="submit" class="btn text-white w-100 rounded-pill fw-semibold" style="background-color: var(--main-pink);">
+                        Selesaikan & Masuk Laporan Berhasil
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let activeCancelDp = 0;
+
+function formatIdr(num) {
+    return 'Rp' + Number(num).toLocaleString('id-ID');
+}
+
+function recalculateCancelRefund() {
+    const pihak = document.getElementById('selectPihakPembatal').value;
+    let refund = 0;
+    let pemasukan = 0;
+
+    if (pihak === 'klien') {
+        refund = Math.round(activeCancelDp * 0.5);
+        pemasukan = activeCancelDp - refund;
+    } else {
+        refund = activeCancelDp;
+        pemasukan = 0;
+    }
+
+    document.getElementById('calcRefundKlien').textContent = formatIdr(refund);
+    document.getElementById('calcPemasukanStudio').textContent = formatIdr(pemasukan);
+}
+
+function openCancelBookingModal(data) {
+    activeCancelDp = parseInt(data.dp, 10) || 0;
+    document.getElementById('cancelKlienNama').textContent = data.nama;
+    document.getElementById('cancelInvoice').textContent = data.invoice;
+    document.getElementById('cancelDpTotal').textContent = formatIdr(activeCancelDp);
+    document.getElementById('cancelNotesInput').value = '';
+    document.getElementById('selectPihakPembatal').value = 'klien';
+    document.getElementById('formCancelBooking').action = `/admin/booking/${data.id}/cancel`;
+
+    recalculateCancelRefund();
+    new bootstrap.Modal(document.getElementById('modalBatalkanBooking')).show();
+}
+
+function openFinishBookingModal(data) {
+    document.getElementById('finishKlienNama').textContent = data.nama;
+    document.getElementById('finishInvoice').textContent = data.invoice;
+    document.getElementById('formFinishBooking').action = `/admin/booking/${data.id}/finish`;
+
+    new bootstrap.Modal(document.getElementById('modalSelesaikanBooking')).show();
+}
+
+document.getElementById('selectPihakPembatal').addEventListener('change', recalculateCancelRefund);
+</script>
 @endsection

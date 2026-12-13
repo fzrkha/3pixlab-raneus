@@ -107,7 +107,7 @@ class MainController extends Controller
         ])->get()->keyBy('tanggal');
 
         // 3. Ambil Booking yang sudah diterima (status = 'accepted')
-        $acceptedBookings = Booking::with('reqBooking')
+        $acceptedBookings = Booking::with(['reqBooking.package'])
             ->where('status', 'accepted')
             ->whereHas('reqBooking', function ($q) use ($startOfMonth, $endOfMonth) {
                 $q->whereBetween('tanggal', [
@@ -118,28 +118,73 @@ class MainController extends Controller
             ->get();
 
         $bookedHoursByDate = [];
+        $schedulesByDate = [];
+
         foreach ($acceptedBookings as $b) {
             $tgl = $b->reqBooking->tanggal;
             $jam = Carbon::parse($b->reqBooking->waktu)->format('H:i');
             $bookedHoursByDate[$tgl][] = $jam;
+
+            $startDt = Carbon::parse($tgl . ' ' . $b->reqBooking->waktu);
+            $endDt = $startDt->copy()->addHours(2);
+
+            $schedulesByDate[$tgl][] = [
+                'title' => 'Sesi Foto 3PIXLAB - ' . $b->reqBooking->nama,
+                'time_label' => $startDt->format('H:i') . ' - ' . $endDt->format('H:i'),
+                'dates' => $startDt->format('Ymd\THis') . '/' . $endDt->format('Ymd\THis'),
+                'details' => "Invoice: {$b->reqBooking->invoice} | Paket: " . ($b->reqBooking->package->package ?? '-') . " | Telp: {$b->reqBooking->no_telp}",
+                'location' => $b->reqBooking->alamat ?? 'Studio 3PIXLAB',
+            ];
         }
 
-        // 4. Ambil Request yang masih menunggu (untuk indikator Pink di Dashboard Admin)
-        $pendingDates = ReqBooking::where('status', 'request')
+        // 4. Ambil Request yang masih menunggu (untuk indikator Pink & kartu aksi di Dashboard Admin)
+        $pendingRequests = ReqBooking::with('package')
+            ->where('status', 'request')
             ->whereBetween('tanggal', [
                 $startOfMonth->toDateString(),
                 $endOfMonth->toDateString()
             ])
-            ->pluck('tanggal')
-            ->unique()
-            ->values()
-            ->toArray();
+            ->orderBy('waktu', 'asc')
+            ->get();
+
+        $pendingDates = $pendingRequests->pluck('tanggal')->unique()->values()->toArray();
+
+        $pendingByDate = [];
+        foreach ($pendingRequests as $req) {
+            $pendingByDate[$req->tanggal][] = [
+                'id_reqbook' => $req->id_reqbook,
+                'invoice' => $req->invoice,
+                'nama' => $req->nama,
+                'email' => $req->email,
+                'no_telp' => $req->no_telp,
+                'alamat' => $req->alamat ?? '-',
+                'tanggal' => $req->tanggal,
+                'tanggal_formatted' => Carbon::parse($req->tanggal)->format('d-m-Y'),
+                'waktu' => Carbon::parse($req->waktu)->format('H:i'),
+                'dp_nominal' => number_format($req->dp_nominal, 0, ',', '.'),
+                'package_name' => $req->package->package ?? '-',
+            ];
+        }
 
         // 5. Ambil Events (individu & perusahaan)
         $events = Event::whereBetween('tanggal', [
             $startOfMonth->toDateString(),
             $endOfMonth->toDateString()
         ])->orderBy('tanggal')->orderBy('waktu')->get();
+
+        foreach ($events as $ev) {
+            $startDt = Carbon::parse($ev->tanggal . ' ' . $ev->waktu);
+            $endDt = Carbon::parse($ev->tanggal . ' ' . $ev->waktu_selesai);
+            $eventTitle = ($ev->nama_event ?: 'Event ' . ucfirst($ev->jenis_event)) . ' - 3PIXLAB';
+
+            $schedulesByDate[$ev->tanggal][] = [
+                'title' => $eventTitle,
+                'time_label' => $startDt->format('H:i') . ' - ' . $endDt->format('H:i'),
+                'dates' => $startDt->format('Ymd\THis') . '/' . $endDt->format('Ymd\THis'),
+                'details' => 'Jenis Event: ' . ucfirst($ev->jenis_event),
+                'location' => 'Studio 3PIXLAB',
+            ];
+        }
 
         $eventsByDate = $events->groupBy('tanggal');
 
@@ -170,13 +215,11 @@ class MainController extends Controller
             $hasEvent = $eventsByDate->has($dateStr);
             $bookedHours = $bookedHoursByDate[$dateStr] ?? [];
 
-            // Hitung jam yang benar-benar masih kosong
             $availableHours = [];
             if (!$isPast && !$isLibur && !$hasEvent) {
                 $availableHours = array_values(array_diff($baseHours, $bookedHours));
             }
 
-            // Tentukan status visual kalender: 'past' | 'libur' | 'penuh' | 'available'
             if ($isPast) {
                 $status = 'past';
             } elseif ($isLibur) {
@@ -192,8 +235,10 @@ class MainController extends Controller
                 'day' => $cursor->day,
                 'status' => $status,
                 'has_pending' => in_array($dateStr, $pendingDates),
+                'pending_requests' => $pendingByDate[$dateStr] ?? [],
                 'available_hours' => $availableHours,
                 'base_hours' => $baseHours,
+                'schedules' => $schedulesByDate[$dateStr] ?? [],
             ];
 
             $cursor->addDay();
