@@ -129,7 +129,7 @@
                 <span>Booking</span>
             </a>
 
-            <a href="/admin/pesanan-diterima" class="sidebar-link{{ request()->is('admin/pesanan-diterima*') ? 'active' : '' }}">
+            <a href="/admin/pesanan-diterima" class="sidebar-link {{ request()->is('admin/pesanan-diterima*') ? 'active' : '' }}">
                 <i class="bi bi-check-circle"></i>
                 <span>Pesanan Diterima</span>
             </a>
@@ -139,7 +139,7 @@
                 <span>Pesanan Ditolak</span>
             </a>
 
-            <a href="/admin/event" class="sidebar-link">
+            <a href="/admin/event" class="sidebar-link {{ request()->is('admin/event*') ? 'active' : '' }}">
                 <i class="bi bi-calendar-event"></i>
                 <span>Event</span>
             </a>
