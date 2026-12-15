@@ -5,6 +5,9 @@
 @include('parts.navbar')
 @include('parts.wa-contact')
 
+{{-- Leaflet CSS (Gratis tanpa API Key) --}}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
 <style>
     body {
         background-color: var(--main-dark, #25336B);
@@ -66,6 +69,41 @@
 
     .booking-input:focus {
         box-shadow: 0 0 0 3px rgba(230, 63, 137, 0.4);
+    }
+
+    /* Location Picker Leaflet */
+    .map-picker-wrapper {
+        background-color: #FFFFFF;
+        border-radius: 14px;
+        padding: 14px;
+        color: var(--main-dark, #25336B);
+    }
+
+    #bookingLocationMap {
+        height: 260px;
+        width: 100%;
+        border-radius: 10px;
+        z-index: 1;
+    }
+
+    .map-search-results {
+        max-height: 170px;
+        overflow-y: auto;
+        border: 1px solid #CBD5E1;
+        border-radius: 8px;
+        background: #FFFFFF;
+    }
+
+    .map-search-item {
+        padding: 8px 12px;
+        font-size: 12px;
+        cursor: pointer;
+        border-bottom: 1px solid #F1F5F9;
+        color: var(--main-dark, #25336B);
+    }
+
+    .map-search-item:hover {
+        background-color: #FCE4EF;
     }
 
     /* Kartu Kalender */
@@ -234,29 +272,35 @@
         border-color: var(--main-dark, #25336B);
     }
 
-    /* Card Ringkasan Kanan */
+    /* Tampilan Card Ringkasan Terpisah */
     .summary-card {
         background-color: #FFFFFF;
-        border-radius: 20px;
-        padding: 28px;
+        border-radius: 24px;
+        padding: 36px;
         color: var(--main-blue, #394D96);
-        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
-        position: sticky;
-        top: 24px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
     }
 
     .summary-card h4 {
         text-align: center;
-        font-weight: 700;
-        margin-bottom: 22px;
+        font-weight: 800;
+        margin-bottom: 6px;
+        color: var(--main-dark, #25336B);
     }
 
     .summary-row {
         display: flex;
         justify-content: space-between;
-        padding: 10px 0;
-        border-bottom: 1px solid #CBD5E1;
-        font-size: 13px;
+        align-items: flex-start;
+        gap: 16px;
+        padding: 12px 0;
+        border-bottom: 1px solid #E2E8F0;
+        font-size: 14px;
+    }
+
+    .summary-row span:first-child {
+        color: #64748B;
+        white-space: nowrap;
     }
 
     .summary-row span:last-child {
@@ -280,6 +324,35 @@
         border-color: var(--main-pink, #E63F89);
         color: #FFFFFF;
     }
+
+    .btn-back-form {
+        background-color: #F1F5F9;
+        color: var(--main-dark, #25336B);
+        border: none;
+        border-radius: 25px;
+        padding: 11px 24px;
+        font-weight: 600;
+        transition: 0.2s;
+    }
+
+    .btn-back-form:hover {
+        background-color: #E2E8F0;
+    }
+
+    .btn-confirm-dp {
+        background-color: var(--main-pink, #E63F89);
+        color: #FFFFFF;
+        border: none;
+        border-radius: 25px;
+        padding: 11px 28px;
+        font-weight: 700;
+        transition: 0.2s;
+    }
+
+    .btn-confirm-dp:hover {
+        background-color: #c52d70;
+        color: #FFFFFF;
+    }
 </style>
 
 {{-- Banner --}}
@@ -293,7 +366,7 @@
     </div>
 </div>
 
-<div class="booking-wrapper">
+<div class="booking-wrapper" id="bookingWrapper">
     @if ($errors->any())
         <div class="alert alert-danger rounded-3 mb-4">
             <ul class="mb-0">
@@ -308,9 +381,11 @@
         @csrf
         <input type="hidden" name="tanggal" id="inputTanggal" value="{{ old('tanggal') }}">
         <input type="hidden" name="waktu" id="inputWaktu" value="{{ old('waktu') }}">
+        <input type="hidden" name="latitude" id="inputLatitude" value="{{ old('latitude', '-6.223346') }}">
+        <input type="hidden" name="longitude" id="inputLongitude" value="{{ old('longitude', '106.649123') }}">
 
-        <div class="row g-4">
-            {{-- Kolom Kiri: Form & Kalender --}}
+        {{-- TAMPILAN 1: FORM BOOKING --}}
+        <div class="row justify-content-center" id="formView">
             <div class="col-lg-8">
                 <div class="booking-form-box">
 
@@ -327,7 +402,7 @@
                         {{-- Dropdown Paket Reguler --}}
                         <div class="col-md-8" id="regulerPackageWrapper">
                             <label>Pilih Paket Reguler</label>
-                            <select name="id_package" id="selectRegulerPackage" class="form-select booking-input">
+                            <select name="id_package" id="selectRegulerPackage" class="form-select booking-input" required>
                                 <option value="" data-nama="-" data-dp="0">-- Pilih Paket --</option>
                                 @foreach ($regulerPackages as $pkg)
                                     <option value="{{ $pkg->id_package }}"
@@ -355,15 +430,15 @@
                     <div class="row g-3 mb-4">
                         <div class="col-md-6">
                             <label>Nama Lengkap</label>
-                            <input type="text" name="nama" class="form-control booking-input" value="{{ old('nama') }}" required>
+                            <input type="text" name="nama" id="inputNama" class="form-control booking-input" value="{{ old('nama') }}" required>
                         </div>
                         <div class="col-md-6">
                             <label>Alamat Email</label>
-                            <input type="email" name="email" class="form-control booking-input" value="{{ old('email') }}" required>
+                            <input type="email" name="email" id="inputEmail" class="form-control booking-input" value="{{ old('email') }}" required>
                         </div>
                         <div class="col-md-6">
                             <label>No. Telepon (WhatsApp)</label>
-                            <input type="text" name="no_telp" class="form-control booking-input" value="{{ old('no_telp') }}" required>
+                            <input type="text" name="no_telp" id="inputNoTelp" class="form-control booking-input" value="{{ old('no_telp') }}" required>
                         </div>
                         <div class="col-md-6">
                             <label>Tanggal Booking</label>
@@ -416,7 +491,7 @@
                                 </div>
                             </div>
 
-                            {{-- Pemberitahuan Event Perusahaan (Hanya muncul jika ada event perusahaan pada bulan ini) --}}
+                            {{-- Pemberitahuan Event Perusahaan --}}
                             <div class="company-event-box d-none" id="companyEventNotice">
                                 <strong><i class="bi bi-info-circle-fill"></i> Jadwal Event Perusahaan Bulan Ini:</strong>
                                 <ul class="mb-0 mt-1 ps-3" id="companyEventList"></ul>
@@ -425,7 +500,7 @@
                     </div>
 
                     {{-- Pilihan Jam Tersedia --}}
-                    <div class="time-slot-card mb-3">
+                    <div class="time-slot-card mb-4">
                         <div class="fw-bold small mb-2">
                             jam tersedia <span id="selectedDateSlotLabel">• Pilih tanggal terlebih dahulu</span>
                         </div>
@@ -434,24 +509,70 @@
                         </div>
                     </div>
 
-                    {{-- Lokasi Booking --}}
+                    {{-- Lokasi Booking (Leaflet + OpenStreetMap Location Picker & Search) --}}
                     <div class="mb-4">
-                        <label>Lokasi Booking</label>
-                        <input type="text" name="alamat" class="form-control booking-input" placeholder="Studio 3PIXLAB atau alamat lokasi outdoor..." value="{{ old('alamat') }}" required>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="mb-0">Lokasi Booking</label>
+                            <button type="button" id="btnResetDefaultLocation" class="btn btn-sm btn-outline-light rounded-pill py-0 px-2" style="font-size: 11px;">
+                                <i class="bi bi-geo-alt-fill"></i> Pakai Lokasi Studio (Default)
+                            </button>
+                        </div>
+
+                        <div class="map-picker-wrapper">
+                            {{-- Kolom Pencarian Peta --}}
+                            <div class="input-group input-group-sm mb-2">
+                                <input type="text" id="mapSearchInput" class="form-control" placeholder="Cari nama tempat, jalan, atau gedung di peta...">
+                                <button type="button" id="btnSearchMap" class="btn text-white fw-semibold" style="background-color: var(--main-blue, #394D96);">
+                                    <i class="bi bi-search"></i> Cari Peta
+                                </button>
+                            </div>
+
+                            <div id="mapSearchResults" class="map-search-results d-none mb-2"></div>
+
+                            {{-- Kanvas Peta OpenStreetMap --}}
+                            <div id="bookingLocationMap" class="mb-2"></div>
+                            <small class="text-muted d-block mb-2" style="font-size: 11px;">
+                                <i class="bi bi-cursor-fill"></i> Klik pada peta atau geser pin biru untuk menentukan titik lokasi sesi foto.
+                            </small>
+
+                            {{-- Input Alamat Lengkap --}}
+                            <textarea name="alamat" id="inputAlamat" rows="2" class="form-control form-control-sm" required>{{ old('alamat', 'Jl. Jalur Sutera Bar. No. Kav. 21, Panunggangan, Kec. Pinang, Kota Tangerang, Banten 15143') }}</textarea>
+                        </div>
                     </div>
 
-                    <button type="submit" class="btn-lanjut-dp">Lanjut DP</button>
+                    <div id="formValidationAlert" class="alert alert-warning py-2 small d-none"></div>
+
+                    <div>
+                        <button type="button" id="btnLanjutDp" class="btn-lanjut-dp">Lanjut DP</button>
+                    </div>
                 </div>
             </div>
+        </div>
 
-            {{-- Kolom Kanan: Ringkasan --}}
-            <div class="col-lg-4">
+        {{-- TAMPILAN 2: RINGKASAN TERPISAH (Muncul Menggantikan Form Setelah Klik "Lanjut DP") --}}
+        <div class="row justify-content-center d-none" id="summaryView">
+            <div class="col-lg-6 col-md-8">
                 <div class="summary-card">
-                    <h4>Ringkasan</h4>
+                    <h4>Ringkasan Booking</h4>
+                    <p class="text-center text-muted small mb-4">
+                        Pastikan seluruh data pesanan di bawah ini sudah sesuai sebelum melanjutkan ke pembayaran DP.
+                    </p>
 
                     <div class="summary-row">
                         <span>Paket</span>
                         <span id="summaryPaket">-</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Nama Lengkap</span>
+                        <span id="summaryNama">-</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Email</span>
+                        <span id="summaryEmail">-</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>No. WhatsApp</span>
+                        <span id="summaryTelp">-</span>
                     </div>
                     <div class="summary-row">
                         <span>Tanggal</span>
@@ -461,14 +582,27 @@
                         <span>Jam</span>
                         <span id="summaryJam">-</span>
                     </div>
+                    <div class="summary-row">
+                        <span>Lokasi Booking</span>
+                        <span id="summaryAlamat">-</span>
+                    </div>
                     <div class="summary-row mb-3">
-                        <span>DP</span>
-                        <span id="summaryDp">Rp. 0,-</span>
+                        <span>Nominal DP (50%)</span>
+                        <span id="summaryDp" style="color: var(--main-pink, #E63F89); font-size: 16px;">Rp. 0,-</span>
                     </div>
 
-                    <p class="text-muted mb-0" style="font-size: 11px; line-height: 1.6;">
+                    <p class="text-muted mb-4" style="font-size: 12px; line-height: 1.6;">
                         Pembayaran DP lewat QRIS. Permintaan baru diproses setelah admin mengecek dan menerima.
                     </p>
+
+                    <div class="d-flex flex-wrap justify-content-between gap-2">
+                        <button type="button" id="btnBackToForm" class="btn-back-form flex-fill">
+                            <i class="bi bi-arrow-left me-1"></i> Ubah Data
+                        </button>
+                        <button type="button" id="btnConfirmSubmit" class="btn-confirm-dp flex-fill">
+                            Konfirmasi & Bayar DP <i class="bi bi-arrow-right ms-1"></i>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -476,6 +610,9 @@
 </div>
 
 @include('parts.footer1')
+
+{{-- Leaflet JS --}}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
@@ -485,6 +622,8 @@ document.addEventListener('DOMContentLoaded', function () {
     let selectedDate = null;
     let selectedHour = null;
     let currentDaysMap = {};
+    let selectedPackageName = '-';
+    let selectedPackageDp = 0;
 
     const calendarGrid = document.getElementById('calendarGrid');
     const calendarMonthLabel = document.getElementById('calendarMonthLabel');
@@ -496,27 +635,130 @@ document.addEventListener('DOMContentLoaded', function () {
     const timeSlotsContainer = document.getElementById('timeSlotsContainer');
     const selectedDateSlotLabel = document.getElementById('selectedDateSlotLabel');
 
-    // Format Rupiah
+    // === LEAFLET OPENSTREETMAP LOCATION PICKER ===
+    const DEFAULT_LAT = -6.223346;
+    const DEFAULT_LNG = 106.649123;
+    const DEFAULT_ADDRESS = 'Jl. Jalur Sutera Bar. No. Kav. 21, Panunggangan, Kec. Pinang, Kota Tangerang, Banten 15143';
+
+    const inputLat = document.getElementById('inputLatitude');
+    const inputLng = document.getElementById('inputLongitude');
+    const inputAlamat = document.getElementById('inputAlamat');
+    const mapSearchInput = document.getElementById('mapSearchInput');
+    const mapSearchResults = document.getElementById('mapSearchResults');
+
+    const initLat = parseFloat(inputLat.value) || DEFAULT_LAT;
+    const initLng = parseFloat(inputLng.value) || DEFAULT_LNG;
+
+    const map = L.map('bookingLocationMap').setView([initLat, initLng], 16);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+
+    const marker = L.marker([initLat, initLng], { draggable: true }).addTo(map);
+
+    function updateCoordinates(lat, lng, shouldReverseGeocode = true) {
+        inputLat.value = Number(lat).toFixed(7);
+        inputLng.value = Number(lng).toFixed(7);
+
+        if (shouldReverseGeocode) {
+            fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data && data.display_name) {
+                        inputAlamat.value = data.display_name;
+                    }
+                })
+                .catch(() => {});
+        }
+    }
+
+    marker.on('dragend', function () {
+        const pos = marker.getLatLng();
+        updateCoordinates(pos.lat, pos.lng, true);
+    });
+
+    map.on('click', function (e) {
+        marker.setLatLng(e.latlng);
+        updateCoordinates(e.latlng.lat, e.latlng.lng, true);
+    });
+
+    document.getElementById('btnResetDefaultLocation').addEventListener('click', function () {
+        marker.setLatLng([DEFAULT_LAT, DEFAULT_LNG]);
+        map.setView([DEFAULT_LAT, DEFAULT_LNG], 16);
+        inputLat.value = DEFAULT_LAT.toFixed(7);
+        inputLng.value = DEFAULT_LNG.toFixed(7);
+        inputAlamat.value = DEFAULT_ADDRESS;
+        mapSearchResults.classList.add('d-none');
+    });
+
+    function performMapSearch() {
+        const query = mapSearchInput.value.trim();
+        if (!query) return;
+
+        mapSearchResults.innerHTML = '<div class="map-search-item text-muted">Mencari lokasi...</div>';
+        mapSearchResults.classList.remove('d-none');
+
+        fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&countrycodes=id&limit=5`)
+            .then(res => res.json())
+            .then(results => {
+                if (!results || results.length === 0) {
+                    mapSearchResults.innerHTML = '<div class="map-search-item text-muted">Lokasi tidak ditemukan. Coba kata kunci lain.</div>';
+                    return;
+                }
+
+                mapSearchResults.innerHTML = results.map(item => `
+                    <div class="map-search-item" data-lat="${item.lat}" data-lon="${item.lon}" data-name="${item.display_name.replace(/"/g, '&quot;')}">
+                        <i class="bi bi-geo-alt text-danger me-1"></i> ${item.display_name}
+                    </div>
+                `).join('');
+
+                mapSearchResults.querySelectorAll('.map-search-item').forEach(el => {
+                    el.addEventListener('click', function () {
+                        const lat = parseFloat(this.dataset.lat);
+                        const lon = parseFloat(this.dataset.lon);
+                        marker.setLatLng([lat, lon]);
+                        map.setView([lat, lon], 17);
+                        inputLat.value = lat.toFixed(7);
+                        inputLng.value = lon.toFixed(7);
+                        inputAlamat.value = this.dataset.name;
+                        mapSearchResults.classList.add('d-none');
+                    });
+                });
+            })
+            .catch(() => {
+                mapSearchResults.innerHTML = '<div class="map-search-item text-danger">Gagal memuat pencarian peta.</div>';
+            });
+    }
+
+    document.getElementById('btnSearchMap').addEventListener('click', performMapSearch);
+    mapSearchInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            performMapSearch();
+        }
+    });
+
+    // === FORMATTER & PAKET ===
     function formatRupiah(angka) {
         return 'Rp. ' + Number(angka).toLocaleString('id-ID') + ',-';
     }
 
-    // Format Tanggal Indonesia
     function formatTanggalIndo(dateStr) {
         const bulanIndo = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
         const [y, m, d] = dateStr.split('-');
         return `${parseInt(d)} ${bulanIndo[parseInt(m) - 1]} ${y}`;
     }
 
-    // Toggle Jenis Paket Reguler vs Custom
     const jenisPaket = document.getElementById('jenisPaket');
     const regulerWrapper = document.getElementById('regulerPackageWrapper');
     const customWrapper = document.getElementById('customPackageWrapper');
     const selectReguler = document.getElementById('selectRegulerPackage');
 
-    function updatePackageSummary(nama, dp) {
-        document.getElementById('summaryPaket').textContent = nama || '-';
-        document.getElementById('summaryDp').textContent = formatRupiah(dp || 0);
+    function setSelectedPackage(nama, dp) {
+        selectedPackageName = nama || '-';
+        selectedPackageDp = dp || 0;
     }
 
     jenisPaket.addEventListener('change', function () {
@@ -524,29 +766,29 @@ document.addEventListener('DOMContentLoaded', function () {
             regulerWrapper.classList.add('d-none');
             customWrapper.classList.remove('d-none');
             selectReguler.removeAttribute('name');
-            updatePackageSummary('-', 0);
+            selectReguler.removeAttribute('required');
+            setSelectedPackage('-', 0);
         } else {
             customWrapper.classList.add('d-none');
             regulerWrapper.classList.remove('d-none');
             selectReguler.setAttribute('name', 'id_package');
+            selectReguler.setAttribute('required', 'required');
             const opt = selectReguler.options[selectReguler.selectedIndex];
-            updatePackageSummary(opt.dataset.nama, opt.dataset.dp);
+            setSelectedPackage(opt.dataset.nama, opt.dataset.dp);
         }
     });
 
     selectReguler.addEventListener('change', function () {
         const opt = this.options[this.selectedIndex];
-        updatePackageSummary(opt.dataset.nama, opt.dataset.dp);
+        setSelectedPackage(opt.dataset.nama, opt.dataset.dp);
     });
 
-    // Trigger awal jika package dipilih dari URL
     if (jenisPaket.value === 'custom') {
         jenisPaket.dispatchEvent(new Event('change'));
     } else if (selectReguler.value) {
         selectReguler.dispatchEvent(new Event('change'));
     }
 
-    // Cek Kode Paket Custom via AJAX
     document.getElementById('btnCheckCode').addEventListener('click', function () {
         const code = document.getElementById('inputCustomCode').value.trim();
         const feedback = document.getElementById('customCodeFeedback');
@@ -555,14 +797,13 @@ document.addEventListener('DOMContentLoaded', function () {
         fetch(`{{ route('api.custom-code') }}?code=${encodeURIComponent(code)}`)
             .then(res => res.json().then(data => ({ ok: res.ok, data })))
             .then(({ ok, data }) => {
-                // Hapus hidden input lama jika ada
                 const oldHidden = document.getElementById('hiddenCustomPackageId');
                 if (oldHidden) oldHidden.remove();
 
                 if (!ok || !data.valid) {
                     feedback.className = 'd-block mt-1 text-warning';
                     feedback.textContent = data.message || 'Kode tidak valid.';
-                    updatePackageSummary('-', 0);
+                    setSelectedPackage('-', 0);
                     return;
                 }
 
@@ -576,11 +817,64 @@ document.addEventListener('DOMContentLoaded', function () {
                 hidden.value = data.package.id_package;
                 document.getElementById('bookingForm').appendChild(hidden);
 
-                updatePackageSummary(data.package.nama, data.package.dp_nominal);
+                setSelectedPackage(data.package.nama, data.package.dp_nominal);
             });
     });
 
-    // Muat Data Kalender dari Backend
+    // === PERPINDAHAN TAMPILAN FORM <-> RINGKASAN ===
+    const bookingForm = document.getElementById('bookingForm');
+    const bookingWrapper = document.getElementById('bookingWrapper');
+    const formView = document.getElementById('formView');
+    const summaryView = document.getElementById('summaryView');
+    const formValidationAlert = document.getElementById('formValidationAlert');
+
+    document.getElementById('btnLanjutDp').addEventListener('click', function () {
+        formValidationAlert.classList.add('d-none');
+
+        if (!bookingForm.reportValidity()) {
+            return;
+        }
+
+        if (!document.querySelector('[name="id_package"]')?.value) {
+            formValidationAlert.textContent = 'Silakan pilih paket atau cek kode paket custom terlebih dahulu.';
+            formValidationAlert.classList.remove('d-none');
+            return;
+        }
+
+        if (!document.getElementById('inputTanggal').value || !document.getElementById('inputWaktu').value) {
+            formValidationAlert.textContent = 'Silakan pilih tanggal dan jam sesi foto pada kalender terlebih dahulu.';
+            formValidationAlert.classList.remove('d-none');
+            return;
+        }
+
+        // Isi data ke halaman Ringkasan
+        document.getElementById('summaryPaket').textContent = selectedPackageName;
+        document.getElementById('summaryNama').textContent = document.getElementById('inputNama').value;
+        document.getElementById('summaryEmail').textContent = document.getElementById('inputEmail').value;
+        document.getElementById('summaryTelp').textContent = document.getElementById('inputNoTelp').value;
+        document.getElementById('summaryTanggal').textContent = formatTanggalIndo(selectedDate);
+        document.getElementById('summaryJam').textContent = `${selectedHour.replace(':', '.')} WIB`;
+        document.getElementById('summaryAlamat').textContent = document.getElementById('inputAlamat').value;
+        document.getElementById('summaryDp').textContent = formatRupiah(selectedPackageDp);
+
+        // Sembunyikan Form, Tampilkan Ringkasan
+        formView.classList.add('d-none');
+        summaryView.classList.remove('d-none');
+        bookingWrapper.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    document.getElementById('btnBackToForm').addEventListener('click', function () {
+        summaryView.classList.add('d-none');
+        formView.classList.remove('d-none');
+        setTimeout(() => map.invalidateSize(), 150);
+        bookingWrapper.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    document.getElementById('btnConfirmSubmit').addEventListener('click', function () {
+        bookingForm.submit();
+    });
+
+    // === KALENDER INTERAKTIF ===
     function loadCalendar(month) {
         fetch(`{{ route('api.calendar') }}?month=${month}`)
             .then(res => res.json())
@@ -592,7 +886,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 calendarMonthLabel.textContent = data.month_label;
 
-                // Navigasi Kiri (hanya muncul jika > bulan saat ini) & Kanan (maksimal 1 tahun)
                 if (data.can_prev) {
                     btnPrevMonth.classList.remove('d-none');
                     prevPlaceholder.classList.add('d-none');
@@ -603,7 +896,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 btnNextMonth.style.visibility = data.can_next ? 'visible' : 'hidden';
 
-                // Render pemberitahuan Event Perusahaan
                 if (data.company_events && data.company_events.length > 0) {
                     companyEventNotice.classList.remove('d-none');
                     companyEventList.innerHTML = data.company_events.map(ev =>
@@ -623,7 +915,6 @@ document.addEventListener('DOMContentLoaded', function () {
         const [year, month] = monthStr.split('-').map(Number);
         const firstDay = new Date(year, month - 1, 1);
 
-        // Konversi Minggu=0 menjadi Senin=0 ... Minggu=6
         let startOffset = firstDay.getDay() - 1;
         if (startOffset < 0) startOffset = 6;
 
@@ -664,14 +955,11 @@ document.addEventListener('DOMContentLoaded', function () {
         const indoLabel = formatTanggalIndo(dateStr);
         document.getElementById('inputTanggal').value = dateStr;
         document.getElementById('displayTanggal').value = indoLabel;
-        document.getElementById('summaryTanggal').textContent = indoLabel;
         document.getElementById('inputWaktu').value = '';
-        document.getElementById('summaryJam').textContent = '-';
         selectedDateSlotLabel.textContent = `• ${indoLabel}`;
 
         renderGrid(currentMonth, currentDaysMap);
 
-        // Render tombol jam tersedia
         const hours = currentDaysMap[dateStr]?.available_hours || [];
         timeSlotsContainer.innerHTML = '';
 
@@ -691,7 +979,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 pill.classList.add('active');
                 selectedHour = jam;
                 document.getElementById('inputWaktu').value = jam;
-                document.getElementById('summaryJam').textContent = `${jam.replace(':', '.')} WIB`;
             });
 
             timeSlotsContainer.appendChild(pill);

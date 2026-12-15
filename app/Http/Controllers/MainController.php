@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Log;
 use Carbon\Carbon;
 use App\Models\Package;
 use App\Models\ReqBooking;
@@ -12,10 +14,10 @@ use App\Models\Booking;
 use App\Models\Event;
 use App\Models\MonthlySchedule;
 use App\Models\DailySchedule;
+use App\Mail\BookingInvoiceMail;
 
 class MainController extends Controller
 {
-    // Default jam studio jika admin belum mengatur Lapis 1 pada bulan tersebut
     private array $defaultHours = ['10:00', '13:00', '16:00'];
 
     public function index()
@@ -40,9 +42,6 @@ class MainController extends Controller
         return view('form', compact('regulerPackages', 'selectedPackageId', 'bookingType'));
     }
 
-    /**
-     * Validasi Kode Paket Custom via AJAX
-     */
     public function checkCustomCode(Request $request)
     {
         $code = trim($request->query('code', ''));
@@ -65,17 +64,14 @@ class MainController extends Controller
                 'nama' => $package->package,
                 'deskripsi' => $package->desc_package,
                 'price' => $package->price,
-                'dp_nominal' => (int) round($package->price * 0.5), // DP 50% dari harga paket
+                'dp_nominal' => (int) round($package->price * 0.5),
             ]
         ]);
     }
 
-    /**
-     * Endpoint JSON Kalender untuk Pelanggan & Admin (Rentang 1 Tahun ke Depan)
-     */
     public function calendarData(Request $request)
     {
-        $monthParam = $request->query('month', now()->format('Y-m')); // Format YYYY-MM
+        $monthParam = $request->query('month', now()->format('Y-m'));
 
         try {
             $startOfMonth = Carbon::createFromFormat('Y-m', $monthParam)->startOfMonth();
@@ -83,7 +79,6 @@ class MainController extends Controller
             $startOfMonth = now()->startOfMonth();
         }
 
-        // Batasi rentang maksimal 12 bulan dari bulan berjalan
         $minMonth = now()->startOfMonth();
         $maxMonth = now()->startOfMonth()->addMonths(11);
 
@@ -96,17 +91,14 @@ class MainController extends Controller
         $endOfMonth = $startOfMonth->copy()->endOfMonth();
         $bulanStr = $startOfMonth->format('Y-m');
 
-        // 1. Ambil Lapis 1 (Global Monthly Schedule)
         $monthly = MonthlySchedule::where('bulan', $bulanStr)->first();
         $globalHours = $monthly ? $monthly->jam_tersedia : $this->defaultHours;
 
-        // 2. Ambil Lapis 2 (Daily Overrides & Libur)
         $dailyOverrides = DailySchedule::whereBetween('tanggal', [
             $startOfMonth->toDateString(),
             $endOfMonth->toDateString()
         ])->get()->keyBy('tanggal');
 
-        // 3. Ambil Booking yang sudah diterima (status = 'accepted')
         $acceptedBookings = Booking::with(['reqBooking.package'])
             ->where('status', 'accepted')
             ->whereHas('reqBooking', function ($q) use ($startOfMonth, $endOfMonth) {
@@ -137,7 +129,6 @@ class MainController extends Controller
             ];
         }
 
-        // 4. Ambil Request yang masih menunggu (untuk indikator Pink & kartu aksi di Dashboard Admin)
         $pendingRequests = ReqBooking::with('package')
             ->where('status', 'request')
             ->whereBetween('tanggal', [
@@ -166,39 +157,59 @@ class MainController extends Controller
             ];
         }
 
-        // 5. Ambil Events (individu & perusahaan)
-        $events = Event::whereBetween('tanggal', [
-            $startOfMonth->toDateString(),
-            $endOfMonth->toDateString()
-        ])->orderBy('tanggal')->orderBy('waktu')->get();
+        $events = Event::whereDate('tanggal', '<=', $endOfMonth->toDateString())
+            ->where(function ($query) use ($startOfMonth) {
+                $query->whereDate('tanggal_selesai', '>=', $startOfMonth->toDateString())
+                      ->orWhere(function ($q) use ($startOfMonth) {
+                          $q->whereNull('tanggal_selesai')
+                            ->whereDate('tanggal', '>=', $startOfMonth->toDateString());
+                      });
+            })
+            ->orderBy('tanggal')
+            ->orderBy('waktu')
+            ->get();
+
+        $eventDatesMap = [];
 
         foreach ($events as $ev) {
-            $startDt = Carbon::parse($ev->tanggal . ' ' . $ev->waktu);
-            $endDt = Carbon::parse($ev->tanggal . ' ' . $ev->waktu_selesai);
-            $eventTitle = ($ev->nama_event ?: 'Event ' . ucfirst($ev->jenis_event)) . ' - 3PIXLAB';
+            $evStart = Carbon::parse($ev->tanggal)->startOfDay();
+            $evEnd = $ev->tanggal_selesai ? Carbon::parse($ev->tanggal_selesai)->startOfDay() : $evStart->copy();
 
-            $schedulesByDate[$ev->tanggal][] = [
-                'title' => $eventTitle,
-                'time_label' => $startDt->format('H:i') . ' - ' . $endDt->format('H:i'),
-                'dates' => $startDt->format('Ymd\THis') . '/' . $endDt->format('Ymd\THis'),
-                'details' => 'Jenis Event: ' . ucfirst($ev->jenis_event),
-                'location' => 'Studio 3PIXLAB',
-            ];
+            $loopDate = $evStart->lt($startOfMonth) ? $startOfMonth->copy() : $evStart->copy();
+            $loopEnd = $evEnd->gt($endOfMonth) ? $endOfMonth->copy() : $evEnd->copy();
+
+            while ($loopDate->lte($loopEnd)) {
+                $dStr = $loopDate->toDateString();
+                $eventDatesMap[$dStr] = true;
+
+                $startDt = Carbon::parse($dStr . ' ' . $ev->waktu);
+                $endDt = Carbon::parse($dStr . ' ' . $ev->waktu_selesai);
+                $eventTitle = ($ev->nama_event ?: 'Event ' . ucfirst($ev->jenis_event)) . ' - 3PIXLAB';
+
+                $schedulesByDate[$dStr][] = [
+                    'title' => $eventTitle,
+                    'time_label' => $startDt->format('H:i') . ' - ' . $endDt->format('H:i'),
+                    'dates' => $startDt->format('Ymd\THis') . '/' . $endDt->format('Ymd\THis'),
+                    'details' => 'Jenis Event: ' . ucfirst($ev->jenis_event),
+                    'location' => 'Studio 3PIXLAB',
+                ];
+
+                $loopDate->addDay();
+            }
         }
 
-        $eventsByDate = $events->groupBy('tanggal');
-
-        // Susun informasi Event Perusahaan saja untuk ditampilkan di bawah kalender pelanggan
         $companyEventsNotice = $events->where('jenis_event', 'perusahaan')->map(function ($ev) {
+            $startFormatted = Carbon::parse($ev->tanggal)->translatedFormat('d F Y');
+            $endFormatted = $ev->tanggal_selesai ? Carbon::parse($ev->tanggal_selesai)->translatedFormat('d F Y') : $startFormatted;
+
             return [
-                'tanggal_formatted' => Carbon::parse($ev->tanggal)->translatedFormat('l, d F Y'),
+                'tanggal_formatted' => $startFormatted === $endFormatted ? $startFormatted : "{$startFormatted} - {$endFormatted}",
                 'nama_event' => $ev->nama_event ?: 'Event Perusahaan',
                 'waktu' => Carbon::parse($ev->waktu)->format('H:i'),
                 'waktu_selesai' => Carbon::parse($ev->waktu_selesai)->format('H:i'),
             ];
         })->values();
 
-        // Bangun data per tanggal dalam bulan tersebut
         $days = [];
         $cursor = $startOfMonth->copy();
 
@@ -212,7 +223,7 @@ class MainController extends Controller
                 ? $override->jam_tersedia
                 : $globalHours;
 
-            $hasEvent = $eventsByDate->has($dateStr);
+            $hasEvent = isset($eventDatesMap[$dateStr]);
             $bookedHours = $bookedHoursByDate[$dateStr] ?? [];
 
             $availableHours = [];
@@ -258,7 +269,7 @@ class MainController extends Controller
     }
 
     /**
-     * Simpan Pengajuan Booking Pelanggan ke req_bookings
+     * Simpan Pengajuan Booking Pelanggan + Kirim Invoice & Detail Otomatis ke Email
      */
     public function storeBooking(Request $request)
     {
@@ -271,29 +282,36 @@ class MainController extends Controller
             'tanggal' => 'required|date|after_or_equal:today',
             'waktu' => 'required|date_format:H:i',
             'alamat' => 'required|string|max:500',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
         ], [
             'tanggal.after_or_equal' => 'Tanggal booking tidak boleh di masa lalu.',
             'waktu.required' => 'Silakan pilih jam sesi foto yang tersedia.',
         ]);
 
-        // Validasi ulang di server untuk mencegah bentrok jadwal (concurrency check)
-        return DB::transaction(function () use ($request) {
+        $result = DB::transaction(function () use ($request) {
             $tanggal = $request->tanggal;
             $waktu = $request->waktu;
 
-            // Cek apakah tanggal libur
             $daily = DailySchedule::where('tanggal', $tanggal)->first();
             if ($daily && $daily->is_libur) {
-                return back()->withErrors(['tanggal' => 'Maaf, studio libur pada tanggal tersebut.'])->withInput();
+                return ['error' => ['tanggal' => 'Maaf, studio libur pada tanggal tersebut.']];
             }
 
-            // Cek apakah ada Event pada tanggal tersebut
-            $hasEvent = Event::where('tanggal', $tanggal)->exists();
+            $hasEvent = Event::whereDate('tanggal', '<=', $tanggal)
+                ->where(function ($query) use ($tanggal) {
+                    $query->whereDate('tanggal_selesai', '>=', $tanggal)
+                          ->orWhere(function ($q) use ($tanggal) {
+                              $q->whereNull('tanggal_selesai')
+                                ->whereDate('tanggal', '>=', $tanggal);
+                          });
+                })
+                ->exists();
+
             if ($hasEvent) {
-                return back()->withErrors(['tanggal' => 'Maaf, jadwal pada tanggal tersebut sudah penuh.'])->withInput();
+                return ['error' => ['tanggal' => 'Maaf, jadwal pada tanggal tersebut sudah penuh.']];
             }
 
-            // Cek apakah tanggal + jam sudah dibooking dan diterima
             $alreadyBooked = Booking::where('status', 'accepted')
                 ->whereHas('reqBooking', function ($q) use ($tanggal, $waktu) {
                     $q->where('tanggal', $tanggal)
@@ -303,13 +321,12 @@ class MainController extends Controller
                 ->exists();
 
             if ($alreadyBooked) {
-                return back()->withErrors(['waktu' => 'Maaf, slot jam tersebut baru saja dipesan klien lain. Silakan pilih jam lain.'])->withInput();
+                return ['error' => ['waktu' => 'Maaf, slot jam tersebut baru saja dipesan klien lain. Silakan pilih jam lain.']];
             }
 
             $package = Package::findOrFail($request->id_package);
             $dpNominal = (int) round($package->price * 0.5);
 
-            // Generate ID unik 7 karakter untuk id_reqbook & nomor invoice
             do {
                 $idReqbook = 'RQ' . strtoupper(Str::random(5));
             } while (ReqBooking::where('id_reqbook', $idReqbook)->exists());
@@ -323,6 +340,8 @@ class MainController extends Controller
                 'email' => $request->email,
                 'no_telp' => $request->no_telp,
                 'alamat' => $request->alamat,
+                'latitude' => $request->latitude,
+                'longitude' => $request->longitude,
                 'tanggal' => $tanggal,
                 'waktu' => $waktu . ':00',
                 'dp_nominal' => $dpNominal,
@@ -331,13 +350,28 @@ class MainController extends Controller
                 'created_at' => now()->toDateString(),
             ]);
 
-            return redirect()->route('booking.payment', ['invoice' => $reqBooking->invoice]);
+            return ['reqBooking' => $reqBooking];
         });
+
+        if (isset($result['error'])) {
+            return back()->withErrors($result['error'])->withInput();
+        }
+
+        /** @var ReqBooking $reqBooking */
+        $reqBooking = $result['reqBooking']->load('package');
+
+        // Kirim Invoice & Detail Otomatis ke Email
+        try {
+            Mail::to($reqBooking->email)->send(new BookingInvoiceMail($reqBooking));
+        } catch (\Throwable $e) {
+            Log::error("Gagal kirim email invoice {$reqBooking->invoice}: " . $e->getMessage());
+        }
+
+        return redirect()
+            ->route('booking.payment', ['invoice' => $reqBooking->invoice])
+            ->with('booking_notified', "Booking berhasil dibuat! Invoice dan detail pesanan juga telah dikirim secara otomatis ke email {$reqBooking->email}.");
     }
 
-    /**
-     * Halaman Konfirmasi Pembayaran DP QRIS (Langkah 3)
-     */
     public function payment(string $invoice)
     {
         $reqBooking = ReqBooking::with('package')->where('invoice', $invoice)->firstOrFail();

@@ -199,16 +199,23 @@
                             </div>
                         </div>
 
-                        <div class="row g-2 mb-3">
-                            <div class="col-md-4">
-                                <label class="form-label small fw-bold">Tanggal</label>
-                                <input type="date" name="tanggal" id="eventTanggalInput" class="form-control form-control-sm" min="{{ now()->toDateString() }}" required>
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Tanggal Mulai</label>
+                                <input type="date" name="tanggal" id="eventTanggalMulaiInput" class="form-control form-control-sm" min="{{ now()->toDateString() }}" required>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Tanggal Selesai</label>
+                                <input type="date" name="tanggal_selesai" id="eventTanggalSelesaiInput" class="form-control form-control-sm" min="{{ now()->toDateString() }}" required>
+                            </div>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
                                 <label class="form-label small fw-bold">Waktu Mulai</label>
                                 <input type="time" name="waktu" class="form-control form-control-sm" required>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-6">
                                 <label class="form-label small fw-bold">Waktu Selesai</label>
                                 <input type="time" name="waktu_selesai" class="form-control form-control-sm" required>
                             </div>
@@ -233,6 +240,10 @@
                             </thead>
                             <tbody>
                                 @forelse ($events as $ev)
+                                    @php
+                                        $tglMulai = \Carbon\Carbon::parse($ev->tanggal)->format('d/m/Y');
+                                        $tglSelesai = $ev->tanggal_selesai ? \Carbon\Carbon::parse($ev->tanggal_selesai)->format('d/m/Y') : $tglMulai;
+                                    @endphp
                                     <tr>
                                         <td>{{ $ev->nama_event ?? '-' }}</td>
                                         <td>
@@ -241,7 +252,7 @@
                                             </span>
                                         </td>
                                         <td>
-                                            {{ \Carbon\Carbon::parse($ev->tanggal)->format('d/m/Y') }}<br>
+                                            {{ $tglMulai === $tglSelesai ? $tglMulai : "{$tglMulai} - {$tglSelesai}" }}<br>
                                             <small>{{ \Carbon\Carbon::parse($ev->waktu)->format('H:i') }} - {{ \Carbon\Carbon::parse($ev->waktu_selesai)->format('H:i') }}</small>
                                         </td>
                                         <td>
@@ -278,17 +289,35 @@ document.addEventListener('DOMContentLoaded', function () {
     const btnPrev = document.getElementById('admPrevMonth');
     const prevSpacer = document.getElementById('admPrevSpacer');
     const btnNext = document.getElementById('admNextMonth');
+    const tglMulaiInput = document.getElementById('eventTanggalMulaiInput');
+    const tglSelesaiInput = document.getElementById('eventTanggalSelesaiInput');
+
+    tglMulaiInput.addEventListener('change', function () {
+        if (this.value) {
+            tglSelesaiInput.min = this.value;
+            if (!tglSelesaiInput.value || tglSelesaiInput.value < this.value) {
+                tglSelesaiInput.value = this.value;
+            }
+        }
+    });
 
     document.getElementById('batchMode').addEventListener('change', function () {
         document.getElementById('batchHoursWrapper').classList.toggle('d-none', this.value !== 'custom_jam');
     });
 
     function syncBatchUI() {
-        const arr = Array.from(selectedBatchDates);
+        const arr = Array.from(selectedBatchDates).sort();
         document.getElementById('batchDatesInput').value = JSON.stringify(arr);
         document.getElementById('batchCountBadge').textContent = `${arr.length} tanggal dipilih`;
+
         if (arr.length === 1) {
-            document.getElementById('eventTanggalInput').value = arr[0];
+            tglMulaiInput.value = arr[0];
+            tglSelesaiInput.min = arr[0];
+            tglSelesaiInput.value = arr[0];
+        } else if (arr.length > 1) {
+            tglMulaiInput.value = arr[0];
+            tglSelesaiInput.min = arr[0];
+            tglSelesaiInput.value = arr[arr.length - 1];
         }
     }
 
@@ -303,7 +332,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 monthLabel.textContent = data.month_label;
                 document.getElementById('globalMonthInput').value = data.month;
 
-                // Centang checkbox jam global sesuai data Lapis 1 bulan ini
                 document.querySelectorAll('.global-hour-cb').forEach(cb => {
                     cb.checked = data.global_hours.includes(cb.value);
                 });

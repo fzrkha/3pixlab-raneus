@@ -17,6 +17,7 @@ class Event extends Model
         'id_event',
         'nama_event',
         'tanggal',
+        'tanggal_selesai',
         'username',
         'jenis_event',
         'waktu',

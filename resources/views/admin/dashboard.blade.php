@@ -84,7 +84,6 @@
             color: #FFFFFF;
         }
 
-        /* Kalender Summary di Dashboard */
         .dash-cal-grid {
             display: grid;
             grid-template-columns: repeat(7, 1fr);
@@ -197,27 +196,6 @@
             color: #FFFFFF;
         }
 
-        /* Kartu Aksi Request per Tanggal (Sesuai Figma) */
-        .req-action-btn {
-            background-color: var(--main-blue);
-            color: #FFFFFF;
-            border: none;
-            border-radius: 8px;
-            font-size: 11px;
-            font-weight: 600;
-            padding: 6px 12px;
-            transition: 0.2s;
-        }
-
-        .req-action-btn:hover {
-            background-color: var(--main-dark);
-            color: #FFFFFF;
-        }
-
-        .req-action-btn.btn-decline:hover {
-            background-color: #DC2626;
-        }
-
         @media (max-width: 991.98px) {
             .dashboard-content {
                 margin-left: 0;
@@ -268,17 +246,41 @@
                         Hari ini ada {{ $pendingCount ?? 0 }} request booking yang menunggu
                         respons. Ada {{ $activeBookingCount ?? 0 }} booking aktif yang perlu diselesaikan.
                     </p>
-                    <a href="{{ route('admin.request.index') }}" class="btn-lihat-request">
+                    <a href="#requestTerbaruSection" class="btn-lihat-request">
                         Lihat Request
                     </a>
                 </div>
 
-                {{-- Request Terbaru --}}
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="text-white fw-bold mb-0">Request Terbaru</h5>
-                    <a href="{{ route('admin.request.index') }}" class="text-white small text-decoration-underline">
-                        Kelola Semua Request
-                    </a>
+                {{-- Request Terbaru + Search Nama & Filter Tanggal --}}
+                <div id="requestTerbaruSection" class="mb-3">
+                    <h5 class="text-white fw-bold mb-3">Request Terbaru</h5>
+
+                    <form action="{{ route('admin.dashboard') }}" method="GET" class="row g-2 align-items-center">
+                        <div class="col-sm-5">
+                            <input type="text"
+                                   name="search_name"
+                                   class="form-control form-control-sm rounded-3"
+                                   placeholder="Cari nama klien..."
+                                   value="{{ request('search_name') }}">
+                        </div>
+                        <div class="col-sm-4">
+                            <input type="date"
+                                   name="filter_date"
+                                   class="form-control form-control-sm rounded-3"
+                                   value="{{ request('filter_date') }}">
+                        </div>
+                        <div class="col-sm-3 d-flex gap-1">
+                            <button type="submit" class="btn btn-sm text-white fw-semibold flex-grow-1 rounded-3"
+                                    style="background-color: var(--main-pink);">
+                                <i class="bi bi-search"></i> Filter
+                            </button>
+                            @if (request('search_name') || request('filter_date'))
+                                <a href="{{ route('admin.dashboard') }}" class="btn btn-sm btn-light rounded-3" title="Reset Filter">
+                                    <i class="bi bi-arrow-counterclockwise"></i>
+                                </a>
+                            @endif
+                        </div>
+                    </form>
                 </div>
 
                 <div class="table-responsive">
@@ -310,6 +312,14 @@
                                     </td>
                                     <td>
                                         @php
+                                            $hargaPaket = (int) ($req->package->price ?? 0);
+                                            $dpNominal = (int) ($req->dp_nominal ?? 0);
+                                            $sisaPelunasan = max(0, $hargaPaket - $dpNominal);
+
+                                            $mapsUrl = ($req->latitude && $req->longitude)
+                                                ? "https://www.google.com/maps?q={$req->latitude},{$req->longitude}"
+                                                : "https://www.google.com/maps/search/?api=1&query=" . urlencode($req->alamat ?? '');
+
                                             $reqPayload = [
                                                 'id_reqbook' => $req->id_reqbook,
                                                 'invoice' => $req->invoice,
@@ -317,9 +327,11 @@
                                                 'email' => $req->email,
                                                 'no_telp' => $req->no_telp,
                                                 'alamat' => $req->alamat ?? '-',
+                                                'maps_url' => $mapsUrl,
                                                 'tanggal_formatted' => \Carbon\Carbon::parse($req->tanggal)->format('d-m-Y'),
                                                 'waktu' => \Carbon\Carbon::parse($req->waktu)->format('H:i'),
-                                                'dp_nominal' => number_format($req->dp_nominal, 0, ',', '.'),
+                                                'dp_nominal' => number_format($dpNominal, 0, ',', '.'),
+                                                'sisa_pelunasan' => number_format($sisaPelunasan, 0, ',', '.'),
                                                 'package_name' => $req->package->package ?? '-',
                                             ];
                                         @endphp
@@ -396,26 +408,14 @@
                         <i class="bi bi-calendar-week me-1"></i> Kelola Kalender
                     </a>
 
-                    {{-- Dropdown jika dalam 1 tanggal terdapat lebih dari 1 jadwal --}}
                     <select id="dashGcalSelect" class="form-select form-select-sm mt-2 d-none"></select>
 
-                    {{-- Tombol Ekspor ke Google Calendar --}}
                     <a href="#" id="btnExportGcal" target="_blank" rel="noopener noreferrer" class="btn-export-gcal">
                         <i class="bi bi-calendar-plus me-1"></i> Ekspor ke Google Calendar
                     </a>
 
                     <div id="dashGcalInfo" class="text-center text-muted mt-2" style="font-size: 11px;">
-                        Klik tanggal pada kalender untuk melihat request atau ekspor jadwal.
-                    </div>
-                </div>
-
-                {{-- Kartu Request Klien pada Tanggal Terpilih (Sesuai Desain Figma) --}}
-                <div class="dashboard-card mb-4" id="dashDateRequestsCard">
-                    <h5 class="fw-bold mb-3" style="color: var(--main-pink);" id="dashReqCardHeader">
-                        Pilih tanggal pada kalender
-                    </h5>
-                    <div id="dashReqCardBody">
-                        <p class="small text-muted mb-0">Klik tanggal berwarna pink pada kalender untuk merespons request booking.</p>
+                        Klik tanggal pada kalender untuk ekspor jadwal.
                     </div>
                 </div>
 
@@ -423,7 +423,7 @@
                 <div class="dashboard-card mb-4">
                     <div class="d-flex justify-content-between align-items-center mb-3">
                         <h5 class="fw-bold mb-0">Event Saya</h5>
-                        <a href="{{ route('admin.event.index') }}" class="small text-decoration-none" style="color: var(--main-pink);">
+                        <a href="{{ route('admin.event.index') }}" class="small fw-semibold text-decoration-none" style="color: var(--main-pink);">
                             Lihat Semua
                         </a>
                     </div>
@@ -440,10 +440,16 @@
                             </thead>
                             <tbody>
                                 @forelse ($upcomingEvents ?? [] as $index => $ev)
+                                    @php
+                                        $tglMulai = \Carbon\Carbon::parse($ev->tanggal)->format('d/m/Y');
+                                        $tglSelesai = $ev->tanggal_selesai ? \Carbon\Carbon::parse($ev->tanggal_selesai)->format('d/m/Y') : $tglMulai;
+                                    @endphp
                                     <tr>
                                         <td>{{ $index + 1 }}</td>
                                         <td>{{ $ev->nama_event ?? ucfirst($ev->jenis_event) }}</td>
-                                        <td>{{ \Carbon\Carbon::parse($ev->tanggal)->format('d/m/Y') }}</td>
+                                        <td>
+                                            {{ $tglMulai === $tglSelesai ? $tglMulai : "{$tglMulai} - {$tglSelesai}" }}
+                                        </td>
                                         <td>{{ \Carbon\Carbon::parse($ev->waktu)->format('H.i') }}</td>
                                     </tr>
                                 @empty
@@ -458,7 +464,12 @@
 
                 {{-- Booking --}}
                 <div class="dashboard-card">
-                    <h5 class="fw-bold mb-3">Booking</h5>
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="fw-bold mb-0">Booking</h5>
+                        <a href="{{ route('admin.booking.index') }}" class="small fw-semibold text-decoration-none" style="color: var(--main-pink);">
+                            Lihat Semua
+                        </a>
+                    </div>
 
                     <div class="table-responsive">
                         <table class="table table-borderless">
@@ -477,7 +488,7 @@
                                         <td>{{ $bk->reqBooking->nama ?? '-' }}</td>
                                         <td>{{ $bk->reqBooking ? \Carbon\Carbon::parse($bk->reqBooking->tanggal)->format('d/m/Y') : '-' }}</td>
                                         <td>
-                                            <a href="{{ url('/admin/booking') }}" class="btn-detail">Detail</a>
+                                            <a href="{{ route('admin.booking.index', ['search' => $bk->reqBooking->invoice ?? '']) }}" class="btn-detail">Detail</a>
                                         </td>
                                     </tr>
                                 @empty
@@ -513,7 +524,16 @@
                     <tr><td class="fw-bold">No. Telepon</td><td id="mdlTelp">-</td></tr>
                     <tr><td class="fw-bold">Paket</td><td id="mdlPaket">-</td></tr>
                     <tr><td class="fw-bold">Jadwal Sesi</td><td id="mdlJadwal">-</td></tr>
-                    <tr><td class="fw-bold">Lokasi Booking</td><td id="mdlAlamat">-</td></tr>
+                    <tr>
+                        <td class="fw-bold">Lokasi Booking</td>
+                        <td>
+                            <div id="mdlAlamat">-</div>
+                            <a href="#" id="mdlMapsLink" target="_blank" rel="noopener noreferrer"
+                               class="btn btn-sm btn-outline-primary rounded-pill mt-1 py-0 px-2" style="font-size: 11px;">
+                                <i class="bi bi-geo-alt-fill"></i> Buka Google Maps
+                            </a>
+                        </td>
+                    </tr>
                     <tr><td class="fw-bold">Nominal DP</td><td class="fw-bold text-danger" id="mdlDp">-</td></tr>
                 </table>
 
@@ -526,7 +546,7 @@
                     <form id="mdlAcceptForm" method="POST" class="flex-fill">
                         @csrf
                         <input type="hidden" name="response" id="mdlAcceptNoteInput">
-                        <button type="submit" class="btn btn-success w-100 rounded-3 fw-semibold" onclick="document.getElementById('mdlAcceptNoteInput').value = document.getElementById('mdlResponseNote').value;">
+                        <button type="submit" class="btn btn-success w-100 rounded-3 fw-semibold">
                             <i class="bi bi-check-circle me-1"></i> Accept Pesanan
                         </button>
                     </form>
@@ -571,12 +591,22 @@
 </div>
 
 <script>
-const csrfToken = '{{ csrf_token() }}';
+let activeRequestItem = null;
 
-function openDashTolakModal(idReqbook, nama, prefillReason = '') {
-    document.getElementById('dashTolakSubtitle').textContent = `Klien: ${nama} (Wajib refund 100% DP)`;
+function formatWaPhone(rawPhone) {
+    let clean = String(rawPhone || '').replace(/[^0-9]/g, '');
+    if (clean.startsWith('0')) {
+        clean = '62' + clean.substring(1);
+    }
+    return clean;
+}
+
+function openDashTolakModal(prefillReason = '') {
+    if (!activeRequestItem) return;
+
+    document.getElementById('dashTolakSubtitle').textContent = `Klien: ${activeRequestItem.nama} (Wajib refund 100% DP)`;
     document.getElementById('dashAlasanTolak').value = prefillReason;
-    document.getElementById('dashFormTolak').action = `/admin/request/${idReqbook}/decline`;
+    document.getElementById('dashFormTolak').action = `/admin/request/${activeRequestItem.id_reqbook}/decline`;
 
     const detailModalEl = document.getElementById('modalDetailRequest');
     const detailInstance = bootstrap.Modal.getInstance(detailModalEl);
@@ -589,6 +619,8 @@ function openDashTolakModal(idReqbook, nama, prefillReason = '') {
 }
 
 function openRequestModal(req) {
+    activeRequestItem = req;
+
     document.getElementById('mdlInvoice').textContent = req.invoice;
     document.getElementById('mdlNama').textContent = req.nama;
     document.getElementById('mdlEmail').textContent = req.email;
@@ -596,18 +628,68 @@ function openRequestModal(req) {
     document.getElementById('mdlPaket').textContent = req.package_name;
     document.getElementById('mdlJadwal').textContent = `${req.tanggal_formatted} pukul ${req.waktu} WIB`;
     document.getElementById('mdlAlamat').textContent = req.alamat;
+    document.getElementById('mdlMapsLink').href = req.maps_url || '#';
     document.getElementById('mdlDp').textContent = `Rp${req.dp_nominal}`;
     document.getElementById('mdlResponseNote').value = '';
 
     document.getElementById('mdlAcceptForm').action = `/admin/request/${req.id_reqbook}/accept`;
     document.getElementById('mdlBtnOpenDecline').onclick = function () {
         const prefill = document.getElementById('mdlResponseNote').value;
-        openDashTolakModal(req.id_reqbook, req.nama, prefill);
+        openDashTolakModal(prefill);
     };
 
     const modal = new bootstrap.Modal(document.getElementById('modalDetailRequest'));
     modal.show();
 }
+
+// Saat klik Accept Pesanan -> langsung buka wa.me & submit form (kirim email otomatis)
+document.getElementById('mdlAcceptForm').addEventListener('submit', function () {
+    const note = document.getElementById('mdlResponseNote').value.trim();
+    document.getElementById('mdlAcceptNoteInput').value = note;
+
+    if (activeRequestItem) {
+        const waPhone = formatWaPhone(activeRequestItem.no_telp);
+        if (waPhone) {
+            const catatanText = note || 'Request booking telah diterima oleh admin.';
+            const waText =
+                `Halo *${activeRequestItem.nama}*, kabar baik! Pengajuan booking sesi foto Anda di *3PIXLAB* telah *DITERIMA* oleh admin.\n\n` +
+                `*No. Invoice:* ${activeRequestItem.invoice}\n` +
+                `*Paket:* ${activeRequestItem.package_name}\n` +
+                `*Jadwal Sesi:* ${activeRequestItem.tanggal_formatted} pukul ${activeRequestItem.waktu} WIB\n` +
+                `*Lokasi:* ${activeRequestItem.alamat}\n` +
+                `*DP Terbayar:* Rp${activeRequestItem.dp_nominal}\n` +
+                `*Sisa Pelunasan:* Rp${activeRequestItem.sisa_pelunasan}\n` +
+                `*Catatan Admin:* ${catatanText}\n\n` +
+                `Mohon hadir tepat waktu sesuai jadwal yang telah dikonfirmasi. Terima kasih!`;
+
+            window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(waText)}`, '_blank', 'noopener,noreferrer');
+        }
+    }
+});
+
+// Saat klik Kirim Tolak Request -> langsung buka wa.me & submit form (kirim email otomatis)
+document.getElementById('dashFormTolak').addEventListener('submit', function (e) {
+    const alasan = document.getElementById('dashAlasanTolak').value.trim();
+    if (!alasan) {
+        e.preventDefault();
+        return;
+    }
+
+    if (activeRequestItem) {
+        const waPhone = formatWaPhone(activeRequestItem.no_telp);
+        if (waPhone) {
+            const waText =
+                `Halo *${activeRequestItem.nama}*, mohon maaf pengajuan booking sesi foto Anda di *3PIXLAB* belum dapat kami proses.\n\n` +
+                `*No. Invoice:* ${activeRequestItem.invoice}\n` +
+                `*Paket:* ${activeRequestItem.package_name}\n` +
+                `*Jadwal Diajukan:* ${activeRequestItem.tanggal_formatted} pukul ${activeRequestItem.waktu} WIB\n` +
+                `*Alasan Penolakan:* ${alasan}\n\n` +
+                `Anda berhak mendapatkan *Refund 100% DP* sebesar *Rp${activeRequestItem.dp_nominal}*. Tim admin kami akan segera memproses pengembalian dana Anda. Terima kasih atas pengertiannya.`;
+
+            window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(waText)}`, '_blank', 'noopener,noreferrer');
+        }
+    }
+});
 
 document.addEventListener('DOMContentLoaded', function () {
     let dashMonth = '{{ now()->format("Y-m") }}';
@@ -624,8 +706,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const btnExportGcal = document.getElementById('btnExportGcal');
     const dashGcalSelect = document.getElementById('dashGcalSelect');
     const dashGcalInfo = document.getElementById('dashGcalInfo');
-    const dashReqCardHeader = document.getElementById('dashReqCardHeader');
-    const dashReqCardBody = document.getElementById('dashReqCardBody');
 
     function buildGcalUrl(item) {
         const params = new URLSearchParams({
@@ -638,54 +718,6 @@ document.addEventListener('DOMContentLoaded', function () {
         return `https://calendar.google.com/calendar/render?${params.toString()}`;
     }
 
-    function renderDateRequestsCard(dateStr, pendingList) {
-        if (!pendingList || pendingList.length === 0) {
-            dashReqCardHeader.textContent = `${dateStr} • 0 klien`;
-            dashReqCardBody.innerHTML = `<p class="small text-muted mb-0">Tidak ada request booking menunggu pada tanggal ini.</p>`;
-            return;
-        }
-
-        dashReqCardHeader.textContent = `${dateStr} • ${pendingList.length} klien`;
-        dashReqCardBody.innerHTML = pendingList.map((req, idx) => {
-            const reqJson = JSON.stringify(req).replace(/'/g, "&#39;");
-            const safeNama = String(req.nama).replace(/"/g, '&quot;');
-            return `
-                <div class="${idx > 0 ? 'pt-3 mt-3 border-top' : ''}">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                        <div>
-                            <div class="fw-bold" style="color: var(--main-dark);">${req.nama}</div>
-                            <div class="small text-decoration-underline" style="color: var(--main-pink);">
-                                ${req.package_name} • ${req.invoice} (${req.waktu} WIB)
-                            </div>
-                        </div>
-                        <span class="badge rounded-pill px-3 py-2" style="background-color: var(--main-pink);">
-                            Menunggu
-                        </span>
-                    </div>
-
-                    <div class="d-flex flex-wrap gap-2 mt-2">
-                        <button type="button" class="req-action-btn" onclick='openRequestModal(${reqJson})'>
-                            Tampilkan Data
-                        </button>
-
-                        <form action="/admin/request/${req.id_reqbook}/accept" method="POST" class="d-inline">
-                            <input type="hidden" name="_token" value="${csrfToken}">
-                            <button type="submit" class="req-action-btn">Accept</button>
-                        </form>
-
-                        <button type="button"
-                            class="req-action-btn btn-decline"
-                            data-id="${req.id_reqbook}"
-                            data-nama="${safeNama}"
-                            onclick="openDashTolakModal(this.dataset.id, this.dataset.nama)">
-                            Decline
-                        </button>
-                    </div>
-                </div>
-            `;
-        }).join('');
-    }
-
     function handleDateClick(dateStr) {
         selectedDate = dateStr;
 
@@ -694,11 +726,6 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         const dayData = dashDaysMap[dateStr];
-
-        // 1. Perbarui Kartu Request Booking per Tanggal
-        renderDateRequestsCard(dateStr, dayData ? dayData.pending_requests : []);
-
-        // 2. Perbarui Tombol Ekspor Google Calendar
         const schedules = dayData ? dayData.schedules : [];
         dashGcalSelect.innerHTML = '';
 
@@ -765,7 +792,6 @@ document.addEventListener('DOMContentLoaded', function () {
                     grid.appendChild(emptyCell);
                 }
 
-                let firstPendingDate = null;
                 let firstScheduledDate = null;
 
                 Object.values(data.days).forEach(d => {
@@ -787,9 +813,6 @@ document.addEventListener('DOMContentLoaded', function () {
                         dot.classList.add('status-past');
                     }
 
-                    if (!firstPendingDate && d.has_pending) {
-                        firstPendingDate = d.date;
-                    }
                     if (!firstScheduledDate && d.schedules && d.schedules.length > 0) {
                         firstScheduledDate = d.date;
                     }
@@ -800,7 +823,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     grid.appendChild(cell);
                 });
 
-                const defaultDate = firstPendingDate || firstScheduledDate || Object.keys(data.days)[0];
+                const defaultDate = firstScheduledDate || Object.keys(data.days)[0];
                 if (defaultDate) {
                     handleDateClick(defaultDate);
                 }

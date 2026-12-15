@@ -13,7 +13,15 @@ class EventController extends Controller
 {
     public function index()
     {
-        $events = Event::where('tanggal', '>=', now()->toDateString())
+        $today = now()->toDateString();
+
+        $events = Event::where(function ($query) use ($today) {
+                $query->whereDate('tanggal_selesai', '>=', $today)
+                      ->orWhere(function ($q) use ($today) {
+                          $q->whereNull('tanggal_selesai')
+                            ->whereDate('tanggal', '>=', $today);
+                      });
+            })
             ->orderBy('tanggal', 'asc')
             ->orderBy('waktu', 'asc')
             ->get();
@@ -22,17 +30,19 @@ class EventController extends Controller
     }
 
     /**
-     * Simpan Event Baru (Individu atau Perusahaan)
+     * Simpan Event Baru (Individu atau Perusahaan) dengan Rentang Tanggal Mulai - Selesai
      */
     public function store(Request $request)
     {
         $request->validate([
             'nama_event' => 'nullable|string|max:100',
             'tanggal' => 'required|date|after_or_equal:today',
+            'tanggal_selesai' => 'required|date|after_or_equal:tanggal',
             'waktu' => 'required|date_format:H:i',
             'waktu_selesai' => 'required|date_format:H:i|after:waktu',
             'jenis_event' => 'required|in:individu,perusahaan',
         ], [
+            'tanggal_selesai.after_or_equal' => 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.',
             'waktu_selesai.after' => 'Waktu selesai harus lebih akhir dari waktu mulai.',
         ]);
 
@@ -44,6 +54,7 @@ class EventController extends Controller
             'id_event' => $idEvent,
             'nama_event' => $request->nama_event ?: ($request->jenis_event === 'perusahaan' ? 'Event Perusahaan' : 'Event Individu'),
             'tanggal' => $request->tanggal,
+            'tanggal_selesai' => $request->tanggal_selesai,
             'waktu' => $request->waktu . ':00',
             'waktu_selesai' => $request->waktu_selesai . ':00',
             'username' => Auth::user()->username,
@@ -88,7 +99,7 @@ class EventController extends Controller
     public function saveDailyBatchSchedule(Request $request)
     {
         $request->validate([
-            'dates' => 'required|string', // JSON array tanggal, contoh: ["2026-10-12","2026-10-15"]
+            'dates' => 'required|string',
             'mode' => 'required|in:libur,custom_jam,reset',
             'jam_tersedia' => 'nullable|array',
             'jam_tersedia.*' => 'date_format:H:i',

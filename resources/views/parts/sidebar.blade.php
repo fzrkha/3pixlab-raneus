@@ -65,7 +65,6 @@
             min-height: 100vh;
             overflow-y: auto;
             z-index: 1030;
-
             background-color: #E63F89 !important;
         }
     }
@@ -97,7 +96,6 @@
 
     {{-- Header Mobile --}}
     <div class="offcanvas-header d-lg-none">
-
         <button type="button"
                 class="btn-close"
                 data-bs-dismiss="offcanvas"
@@ -107,21 +105,14 @@
     </div>
 
     <div class="offcanvas-body d-flex flex-column">
-
         {{-- Logo --}}
         <h3 class="sidebar-logo">3PIXLAB</h3>
 
         {{-- Menu --}}
         <nav class="sidebar-menu">
-
             <a href="/admin" class="sidebar-link {{ request()->is('admin') ? 'active' : '' }}">
                 <i class="bi bi-house-door"></i>
                 <span>Dashboard</span>
-            </a>
-
-            <a href="/admin/request" class="sidebar-link {{ request()->is('admin/request*') ? 'active' : '' }}">
-                <i class="bi bi-envelope-paper"></i>
-                <span>Request Booking</span>
             </a>
 
             <a href="/admin/booking" class="sidebar-link {{ request()->is('admin/booking*') ? 'active' : '' }}">
@@ -129,17 +120,12 @@
                 <span>Booking</span>
             </a>
 
-            <a href="/admin/pesanan-diterima" class="sidebar-link{{ request()->is('admin/pesanan-diterima*') ? 'active' : '' }}">
-                <i class="bi bi-check-circle"></i>
-                <span>Pesanan Diterima</span>
-            </a>
-
             <a href="/admin/pesanan-ditolak" class="sidebar-link {{ request()->is('admin/pesanan-ditolak*') ? 'active' : '' }}">
                 <i class="bi bi-dash-circle"></i>
                 <span>Pesanan Ditolak</span>
             </a>
 
-            <a href="/admin/event" class="sidebar-link">
+            <a href="/admin/event" class="sidebar-link {{ request()->is('admin/event*') ? 'active' : '' }}">
                 <i class="bi bi-calendar-event"></i>
                 <span>Event</span>
             </a>

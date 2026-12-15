@@ -6,7 +6,7 @@
     @include('parts.sidebar')
 
     <style>
-        .denied-content {
+        .manage-content {
             min-width: 0;
             margin-left: 230px;
         }
@@ -31,12 +31,12 @@
             color: var(--main-dark);
         }
 
-        .denied-status {
+        .badge-denied {
             display: inline-block;
             background-color: #DC2626;
             color: #FFFFFF;
             border-radius: 20px;
-            padding: 5px 12px;
+            padding: 5px 14px;
             font-size: 11px;
             font-weight: 600;
             white-space: nowrap;
@@ -76,17 +76,14 @@
         }
 
         @media (max-width: 991.98px) {
-            .denied-content {
+            .manage-content {
                 margin-left: 0;
                 padding: 20px !important;
             }
         }
     </style>
 
-    <div class="denied-content flex-grow-1 p-4">
-
-        {{-- Alert Status AJAX (WA & Email Refund) --}}
-        <div id="refundAjaxAlert" class="alert d-none rounded-3" role="alert"></div>
+    <div class="manage-content flex-grow-1 p-4">
 
         @if (session('success'))
             <div class="alert alert-success rounded-3">
@@ -94,21 +91,11 @@
             </div>
         @endif
 
-        @if ($errors->any())
-            <div class="alert alert-danger rounded-3">
-                <ul class="mb-0">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
-
         {{-- Header --}}
         <div class="d-flex justify-content-between align-items-center mb-4 mt-3">
             <div>
                 <h2 class="text-white fw-bold mb-1">Pesanan Ditolak</h2>
-                <p class="text-white-50 small mb-0">Daftar request yang ditolak — wajib pengembalian 100% uang DP kepada klien.</p>
+                <p class="text-white-50 small mb-0">Daftar request yang ditolak beserta alasan dan kewajiban refund 100% DP.</p>
             </div>
 
             <div class="d-flex align-items-center gap-3">
@@ -122,67 +109,54 @@
         </div>
 
         {{-- Search --}}
-        <div class="d-flex align-items-center gap-3 mb-4">
-            <form action="{{ url()->current() }}" method="GET" class="d-flex gap-2 flex-grow-1" style="max-width: 520px;">
-                <input type="text"
-                       name="search"
-                       class="form-control search-admin"
-                       placeholder="Cari nama, invoice, atau nomor telepon..."
-                       value="{{ request('search') }}">
+        <form action="{{ url()->current() }}" method="GET" class="mb-4 d-flex gap-2" style="max-width: 500px;">
+            <input type="text"
+                   name="search"
+                   class="form-control search-admin"
+                   placeholder="Cari nama, invoice, atau nomor telepon..."
+                   value="{{ request('search') }}">
 
-                <button type="submit" class="btn btn-search">
-                    <i class="bi bi-search"></i> Search
-                </button>
-            </form>
-        </div>
+            <button type="submit" class="btn btn-search">
+                <i class="bi bi-search"></i> Search
+            </button>
+        </form>
 
-        {{-- Daftar Kartu Pesanan Ditolak --}}
+        {{-- Daftar Pesanan Ditolak --}}
         <div class="row g-4">
             @forelse ($declinedBookings as $booking)
                 @php
                     $req = $booking->reqBooking;
-                    $alreadyNotified = str_contains((string) $booking->response, '[Notifikasi Refund WA & Email dikirim');
-                    $alasanBersih = preg_replace('/\s*\[Notifikasi Refund.*?\]$/', '', $booking->response ?? '');
-
-                    // Format nomor telepon ke format internasional WhatsApp (62...)
-                    $waNumber = preg_replace('/[^0-9]/', '', $req->no_telp ?? '');
-                    if (str_starts_with($waNumber, '0')) {
-                        $waNumber = '62' . substr($waNumber, 1);
-                    }
-                    $waText = urlencode(
-                        "Halo {$req->nama}, mohon maaf permintaan booking 3PIXLAB ({$req->invoice}) pada tanggal " .
-                        \Carbon\Carbon::parse($req->tanggal)->format('d-m-Y') .
-                        " tidak dapat kami terima dengan alasan: \"{$alasanBersih}\". " .
-                        "Kami akan segera memproses pengembalian (refund) 100% DP sebesar Rp" .
-                        number_format($req->dp_nominal, 0, ',', '.') . ". Mohon kirimkan nomor rekening/e-wallet tujuan refund."
-                    );
-                    $waUrl = "https://wa.me/{$waNumber}?text={$waText}";
+                    $mapsUrl = ($req && $req->latitude && $req->longitude)
+                        ? "https://www.google.com/maps?q={$req->latitude},{$req->longitude}"
+                        : "https://www.google.com/maps/search/?api=1&query=" . urlencode($req->alamat ?? '');
                 @endphp
 
                 <div class="col-xl-6 col-12">
                     <div class="denied-card">
-                        {{-- Header Kartu --}}
+                        {{-- Nama dan Status --}}
                         <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
                             <div>
                                 <h5 class="fw-bold mb-1">{{ $req->nama ?? '-' }}</h5>
                                 <small class="text-muted">Invoice: {{ $req->invoice ?? '-' }}</small>
                             </div>
-                            <div class="d-flex flex-column align-items-end gap-1">
-                                <span class="denied-status">Ditolak</span>
-                                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill {{ $alreadyNotified ? '' : 'd-none' }}"
-                                      id="notifiedBadge-{{ $booking->id_booking }}"
-                                      style="font-size: 10px;">
-                                    <i class="bi bi-check2-all"></i> WA & Email Terkirim
-                                </span>
-                            </div>
+                            <span class="badge-denied">Ditolak</span>
                         </div>
 
-                        {{-- Informasi Detail --}}
+                        {{-- Detail Pesanan --}}
                         <div class="denied-info">
                             <p><strong>Paket:</strong> {{ $req->package->package ?? '-' }}</p>
                             <p><strong>Email:</strong> {{ $req->email ?? '-' }}</p>
                             <p><strong>No. Telepon:</strong> {{ $req->no_telp ?? '-' }}</p>
-                            <p><strong>Lokasi:</strong> {{ $req->alamat ?? '-' }}</p>
+                            <p>
+                                <strong>Lokasi:</strong> {{ $req->alamat ?? '-' }}
+                                <a href="{{ $mapsUrl }}"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 ms-1"
+                                   style="font-size: 11px;">
+                                    <i class="bi bi-geo-alt-fill"></i> Google Maps
+                                </a>
+                            </p>
                             <p>
                                 <strong>Jadwal Diajukan:</strong>
                                 {{ $req ? \Carbon\Carbon::parse($req->tanggal)->format('d-m-Y') : '-' }}
@@ -201,44 +175,28 @@
 
                             <div class="reason-box">
                                 <strong>Alasan Penolakan:</strong><br>
-                                {!! nl2br(e($booking->response)) !!}
+                                {!! nl2br(e($booking->response ?? '-')) !!}
                             </div>
                         </div>
 
                         <hr class="mt-auto">
 
-                        {{-- Tombol Aksi (1 Klik Kirim WA & Email) --}}
-                        <div class="row g-2">
-                            <div class="col-8">
-                                <button type="button"
-                                    class="btn btn-success btn-sm w-100 rounded-pill fw-semibold"
-                                    data-booking-id="{{ $booking->id_booking }}"
-                                    data-wa-url="{{ $waUrl }}"
-                                    data-email-endpoint="{{ route('admin.declined.send-refund', $booking->id_booking) }}"
-                                    onclick="sendRefundWaAndEmail(this)">
-                                    <i class="bi bi-whatsapp me-1"></i>
-                                    <i class="bi bi-envelope-fill me-1"></i>
-                                    <span>{{ $alreadyNotified ? 'Kirim Ulang (WA & Email)' : 'Kirim Refund (WA & Email)' }}</span>
-                                </button>
-                            </div>
-                            <div class="col-4">
-                                <form action="{{ route('admin.declined.destroy', $booking->id_booking) }}"
-                                      method="POST"
-                                      onsubmit="return confirm('Hapus permanen riwayat pesanan ditolak dari {{ $req->nama ?? 'klien' }}?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-outline-danger btn-sm w-100 rounded-pill fw-semibold">
-                                        <i class="bi bi-trash me-1"></i> Hapus
-                                    </button>
-                                </form>
-                            </div>
-                        </div>
+                        {{-- Hanya Tombol Hapus --}}
+                        <form action="{{ route('admin.declined.destroy', $booking->id_booking) }}"
+                              method="POST"
+                              onsubmit="return confirm('Hapus riwayat pesanan ditolak ini?')">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-outline-danger btn-sm w-100 rounded-pill py-2 fw-semibold">
+                                <i class="bi bi-trash me-1"></i> Hapus
+                            </button>
+                        </form>
                     </div>
                 </div>
             @empty
                 <div class="col-12">
                     <div class="denied-card text-center py-5">
-                        <i class="bi bi-slash-circle fs-1"></i>
+                        <i class="bi bi-check-circle fs-1"></i>
                         <p class="mt-2 mb-0">Belum ada pesanan yang ditolak.</p>
                     </div>
                 </div>
@@ -252,60 +210,4 @@
 
     </div>
 </div>
-
-<script>
-const refundCsrfToken = '{{ csrf_token() }}';
-
-function showRefundAlert(type, text) {
-    const alertBox = document.getElementById('refundAjaxAlert');
-    alertBox.className = `alert alert-${type} rounded-3`;
-    alertBox.textContent = text;
-    alertBox.classList.remove('d-none');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
-function sendRefundWaAndEmail(btn) {
-    const bookingId = btn.dataset.bookingId;
-    const waUrl = btn.dataset.waUrl;
-    const emailEndpoint = btn.dataset.emailEndpoint;
-    const labelSpan = btn.querySelector('span');
-    const originalText = labelSpan.textContent;
-
-    // 1. Buka WhatsApp langsung pada event klik agar tidak diblokir pop-up blocker
-    window.open(waUrl, '_blank', 'noopener,noreferrer');
-
-    // 2. Kirim Email otomatis di latar belakang melalui Laravel Mail
-    btn.disabled = true;
-    labelSpan.textContent = 'Mengirim Email...';
-
-    fetch(emailEndpoint, {
-        method: 'POST',
-        headers: {
-            'X-CSRF-TOKEN': refundCsrfToken,
-            'Accept': 'application/json',
-            'Content-Type': 'application/json'
-        }
-    })
-    .then(res => res.json().then(data => ({ ok: res.ok, data })))
-    .then(({ ok, data }) => {
-        btn.disabled = false;
-
-        if (ok && data.success) {
-            showRefundAlert('success', data.message);
-            labelSpan.textContent = 'Kirim Ulang (WA & Email)';
-            const badge = document.getElementById(`notifiedBadge-${bookingId}`);
-            if (badge) badge.classList.remove('d-none');
-        } else {
-            showRefundAlert('warning', data.message || 'Gagal mengirim email refund.');
-            labelSpan.textContent = originalText;
-        }
-    })
-    .catch(() => {
-        btn.disabled = false;
-        labelSpan.textContent = originalText;
-        showRefundAlert('danger', 'Terjadi kesalahan jaringan saat mengirim email refund.');
-    });
-}
-</script>
-
 @endsection

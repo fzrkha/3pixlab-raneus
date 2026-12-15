@@ -4,6 +4,15 @@
 
 @include('parts.navbar')
 
+<div class="alert alert-success d-flex align-items-center gap-3 rounded-4 mb-4" role="alert">
+    <i class="bi bi-envelope-check-fill fs-4"></i>
+    <div>
+        <strong>Booking Berhasil!</strong>
+        Invoice (<strong>{{ $reqBooking->invoice }}</strong>) dan detail jadwal sesi foto Anda juga telah dikirim ke email
+        <strong>{{ $reqBooking->email }}</strong>.
+    </div>
+</div>
+
 <div class="container py-5">
     <div class="row justify-content-center">
         <div class="col-md-6">

@@ -5,69 +5,25 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use App\Models\Booking;
 use App\Models\ReqBooking;
 use App\Models\LaporanTransaksi;
-use Illuminate\Support\Facades\Mail;
-use App\Mail\RefundNotificationMail;
+use App\Mail\BookingStatusMail;
 
 class BookingController extends Controller
 {
     /**
-     * Daftar Booking Aktif / Diterima (/admin/booking)
+     * Daftar Booking & Pesanan Diterima (/admin/booking)
      */
     public function index(Request $request)
     {
         $search = $request->search;
-
-        $bookings = Booking::with('reqBooking.package')
-            ->where('status', 'accepted')
-            ->where('status1', 'ongoing')
-            ->when($search, function ($query) use ($search) {
-                $query->whereHas('reqBooking', function ($q) use ($search) {
-                    $q->where('nama', 'like', "%{$search}%")
-                      ->orWhere('invoice', 'like', "%{$search}%")
-                      ->orWhere('no_telp', 'like', "%{$search}%");
-                });
-            })
-            ->paginate(10);
-
-        return view('admin.booking', compact('bookings'));
-    }
-
-    /**
-     * Daftar Request Booking Menunggu Konfirmasi (/admin/request)
-     */
-    public function requests(Request $request)
-    {
-        $search = $request->search;
-
-        $requests = ReqBooking::with('package')
-            ->where('status', 'request')
-            ->when($search, function ($query) use ($search) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('nama', 'like', "%{$search}%")
-                      ->orWhere('invoice', 'like', "%{$search}%")
-                      ->orWhere('no_telp', 'like', "%{$search}%");
-                });
-            })
-            ->orderBy('tanggal', 'asc')
-            ->orderBy('waktu', 'asc')
-            ->paginate(10);
-
-        return view('admin.request', compact('requests'));
-    }
-
-    /**
-     * Daftar Pesanan Diterima (/admin/pesanan-diterima)
-     */
-    public function accepted(Request $request)
-    {
-        $search = $request->search;
         $statusFilter = $request->status_filter;
 
-        $acceptedBookings = Booking::with(['reqBooking.package', 'pengguna'])
+        $bookings = Booking::with(['reqBooking.package', 'pengguna'])
             ->where('status', 'accepted')
             ->when($statusFilter, function ($query) use ($statusFilter) {
                 $query->where('status1', $statusFilter);
@@ -79,13 +35,14 @@ class BookingController extends Controller
                       ->orWhere('no_telp', 'like', "%{$search}%");
                 });
             })
+            ->orderByRaw("CASE WHEN status1 = 'ongoing' THEN 0 ELSE 1 END")
             ->paginate(10);
 
-        return view('admin.pesanan_diterima', compact('acceptedBookings'));
+        return view('admin.booking', compact('bookings'));
     }
 
     /**
-     * Terima Request Booking (Accept -> Ubah Status & Masuk ke Booking Aktif)
+     * Terima Request Booking (Accept -> Otomatis Kirim Email ke Pelanggan)
      */
     public function acceptRequest(Request $request, string $id)
     {
@@ -93,7 +50,7 @@ class BookingController extends Controller
             'response' => 'nullable|string|max:1000',
         ]);
 
-        return DB::transaction(function () use ($request, $id) {
+        $booking = DB::transaction(function () use ($request, $id) {
             $reqBooking = ReqBooking::where('id_reqbook', $id)
                 ->where('status', 'request')
                 ->lockForUpdate()
@@ -107,7 +64,7 @@ class BookingController extends Controller
                 'status' => 'response',
             ]);
 
-            Booking::create([
+            return Booking::create([
                 'id_booking' => $idBooking,
                 'id_reqbook' => $reqBooking->id_reqbook,
                 'username' => Auth::user()->username,
@@ -115,16 +72,25 @@ class BookingController extends Controller
                 'status' => 'accepted',
                 'status1' => 'ongoing',
             ]);
-
-            return back()->with(
-                'success',
-                "Request dari {$reqBooking->nama} ({$reqBooking->invoice}) berhasil diterima dan masuk ke daftar Booking aktif."
-            );
         });
+
+        $booking->load(['reqBooking.package', 'pengguna']);
+        $req = $booking->reqBooking;
+
+        try {
+            Mail::to($req->email)->send(new BookingStatusMail($booking, 'accepted'));
+        } catch (\Throwable $e) {
+            Log::error("Gagal kirim email accept {$req->invoice}: " . $e->getMessage());
+        }
+
+        return back()->with(
+            'success',
+            "Request dari {$req->nama} ({$req->invoice}) berhasil diterima. Pemberitahuan otomatis telah dikirim ke email {$req->email}."
+        );
     }
-    
+
     /**
-     * Tolak Request Booking (Decline -> Simpan Alasan Penolakan & Refund 100% DP)
+     * Tolak Request Booking (Decline -> Otomatis Kirim Email Refund 100% DP)
      */
     public function declineRequest(Request $request, string $id)
     {
@@ -134,7 +100,7 @@ class BookingController extends Controller
             'response.required' => 'Alasan penolakan wajib diisi sebelum mengirim.',
         ]);
 
-        return DB::transaction(function () use ($request, $id) {
+        $booking = DB::transaction(function () use ($request, $id) {
             $reqBooking = ReqBooking::where('id_reqbook', $id)
                 ->where('status', 'request')
                 ->lockForUpdate()
@@ -148,7 +114,7 @@ class BookingController extends Controller
                 'status' => 'response',
             ]);
 
-            Booking::create([
+            return Booking::create([
                 'id_booking' => $idBooking,
                 'id_reqbook' => $reqBooking->id_reqbook,
                 'username' => Auth::user()->username,
@@ -156,9 +122,21 @@ class BookingController extends Controller
                 'status' => 'declined',
                 'status1' => 'cleared',
             ]);
-
-            return back()->with('success', "Request dari {$reqBooking->nama} telah ditolak. Segera proses refund 100% DP sebesar Rp" . number_format($reqBooking->dp_nominal, 0, ',', '.') . '.');
         });
+
+        $booking->load(['reqBooking.package', 'pengguna']);
+        $req = $booking->reqBooking;
+
+        try {
+            Mail::to($req->email)->send(new BookingStatusMail($booking, 'declined'));
+        } catch (\Throwable $e) {
+            Log::error("Gagal kirim email decline {$req->invoice}: " . $e->getMessage());
+        }
+
+        return back()->with(
+            'success',
+            "Request dari {$req->nama} telah ditolak (wajib refund 100% DP Rp" . number_format($req->dp_nominal, 0, ',', '.') . "). Pemberitahuan otomatis telah dikirim ke email {$req->email}."
+        );
     }
 
     /**
@@ -197,7 +175,7 @@ class BookingController extends Controller
     }
 
     /**
-     * Batalkan Booking Aktif (Batal Klien = Refund 50% DP | Batal Studio = Refund 100% DP)
+     * Batalkan Booking Aktif -> Otomatis Kirim Email Pemberitahuan Pembatalan
      */
     public function cancelBooking(Request $request, string $id)
     {
@@ -209,8 +187,8 @@ class BookingController extends Controller
             'notes.required' => 'Alasan pembatalan wajib diisi.',
         ]);
 
-        return DB::transaction(function () use ($request, $id) {
-            $booking = Booking::with('reqBooking')
+        $data = DB::transaction(function () use ($request, $id) {
+            $booking = Booking::with('reqBooking.package')
                 ->where('id_booking', $id)
                 ->where('status', 'accepted')
                 ->where('status1', 'ongoing')
@@ -249,11 +227,33 @@ class BookingController extends Controller
                 'notes' => "{$ringkasanRefund} — Alasan: {$request->notes}",
             ]);
 
-            return back()->with(
-                'success',
-                "Booking {$booking->reqBooking->nama} ({$booking->reqBooking->invoice}) dibatalkan. {$ringkasanRefund}."
-            );
+            return [
+                'booking' => $booking,
+                'refundNominal' => $refundNominal,
+                'ringkasanRefund' => $ringkasanRefund,
+            ];
         });
+
+        /** @var Booking $booking */
+        $booking = $data['booking'];
+        $refundNominal = $data['refundNominal'];
+        $ringkasanRefund = $data['ringkasanRefund'];
+        $req = $booking->reqBooking;
+
+        try {
+            Mail::to($req->email)->send(new BookingStatusMail($booking, 'cancelled', [
+                'pihak_pembatal' => $request->pihak_pembatal,
+                'refund_nominal' => $refundNominal,
+                'alasan' => $request->notes,
+            ]));
+        } catch (\Throwable $e) {
+            Log::error("Gagal kirim email cancel {$req->invoice}: " . $e->getMessage());
+        }
+
+        return back()->with(
+            'success',
+            "Booking {$req->nama} ({$req->invoice}) dibatalkan. {$ringkasanRefund}. Pemberitahuan otomatis telah dikirim ke email {$req->email}."
+        );
     }
 
     /**
@@ -316,46 +316,5 @@ class BookingController extends Controller
         });
 
         return back()->with('success', 'Riwayat pesanan ditolak berhasil dihapus.');
-    }
-
-    /**
-     * Kirim Email Notifikasi Refund (Dipanggil Bersamaan Saat Klik Tombol WA)
-     */
-    public function sendRefundNotification(string $id)
-    {
-        $booking = Booking::with(['reqBooking.package', 'pengguna'])
-            ->where('id_booking', $id)
-            ->where('status', 'declined')
-            ->firstOrFail();
-
-        $req = $booking->reqBooking;
-
-        if (!$req || empty($req->email)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Alamat email klien tidak ditemukan.',
-            ], 422);
-        }
-
-        try {
-            Mail::to($req->email)->send(new RefundNotificationMail($booking));
-
-            $stamp = '[Notifikasi Refund WA & Email dikirim pada ' . now()->format('d/m/Y H:i') . ']';
-            if (!str_contains((string) $booking->response, '[Notifikasi Refund WA & Email dikirim')) {
-                $booking->update([
-                    'response' => trim(($booking->response ?? '') . "\n" . $stamp),
-                ]);
-            }
-
-            return response()->json([
-                'success' => true,
-                'message' => "Email refund berhasil dikirim ke {$req->email} dan tab WhatsApp telah dibuka.",
-            ]);
-        } catch (\Throwable $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Tab WhatsApp terbuka, namun email gagal dikirim dari server: ' . $e->getMessage(),
-            ], 500);
-        }
     }
 }

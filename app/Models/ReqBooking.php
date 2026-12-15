@@ -20,6 +20,8 @@ class ReqBooking extends Model
         'email',
         'no_telp',
         'alamat',
+        'latitude',
+        'longitude',
         'tanggal',
         'waktu',
         'dp_nominal',

@@ -31,12 +31,24 @@ Route::middleware('guest', 'noCache')->group(function () {
 Route::middleware(['auth', 'noCache'])->group(function () {
     Route::get('/logout', [SesiController::class, 'logout']);
 
-    Route::get('/admin', [AdminController::class, 'index']);
+    Route::get('/admin', [AdminController::class, 'index'])->name('admin.dashboard');
     Route::resource('/admin/admins', ManageAdminController::class);
 
-    Route::get('/admin/booking', [BookingController::class, 'index']);
+    // Manajemen Booking (Gabungan Booking Aktif & Riwayat Pesanan Diterima)
+    Route::get('/admin/booking', [BookingController::class, 'index'])->name('admin.booking.index');
+    Route::post('/admin/booking/{id}/cancel', [BookingController::class, 'cancelBooking'])->name('admin.booking.cancel');
+    Route::post('/admin/booking/{id}/finish', [BookingController::class, 'finishBooking'])->name('admin.booking.finish');
 
-    // Manajemen Kalender, Jam Ketersediaan (Lapis 1 & 2), dan Event
+    // Aksi Terima / Tolak Request Booking (Dipanggil dari Dashboard Admin)
+    Route::post('/admin/request/{id}/accept', [BookingController::class, 'acceptRequest'])->name('admin.request.accept');
+    Route::post('/admin/request/{id}/decline', [BookingController::class, 'declineRequest'])->name('admin.request.decline');
+    Route::delete('/admin/request/{id}', [BookingController::class, 'destroyRequest'])->name('admin.request.destroy');
+
+    // Manajemen Pesanan Ditolak (Declined -> Refund 100% DP)
+    Route::get('/admin/pesanan-ditolak', [BookingController::class, 'declined'])->name('admin.declined.index');
+    Route::delete('/admin/pesanan-ditolak/{id}', [BookingController::class, 'destroyDeclined'])->name('admin.declined.destroy');
+
+    // Manajemen Kalender, Jam Ketersediaan, dan Event
     Route::get('/admin/event', [EventController::class, 'index'])->name('admin.event.index');
     Route::post('/admin/event', [EventController::class, 'store'])->name('admin.event.store');
     Route::delete('/admin/event/{id}', [EventController::class, 'destroy'])->name('admin.event.destroy');
@@ -49,21 +61,4 @@ Route::middleware(['auth', 'noCache'])->group(function () {
     Route::put('/admin/package/img/{id}', [PackageController::class, 'updateImage']);
     Route::put('/admin/package/img/{id}/utama', [PackageController::class, 'updateMainImage']);
     Route::resource('/admin/package', PackageController::class);
-
-    // Manajemen Request Booking (Pending -> Terima / Tolak / Hapus)
-    Route::get('/admin/request', [BookingController::class, 'requests'])->name('admin.request.index');
-    Route::post('/admin/request/{id}/accept', [BookingController::class, 'acceptRequest'])->name('admin.request.accept');
-    Route::post('/admin/request/{id}/decline', [BookingController::class, 'declineRequest'])->name('admin.request.decline');
-    Route::delete('/admin/request/{id}', [BookingController::class, 'destroyRequest'])->name('admin.request.destroy');
-
-    // Manajemen Pesanan Ditolak (Declined -> Refund 100% DP)
-    Route::get('/admin/pesanan-ditolak', [BookingController::class, 'declined'])->name('admin.declined.index');
-    Route::delete('/admin/pesanan-ditolak/{id}', [BookingController::class, 'destroyDeclined'])->name('admin.declined.destroy');
-
-    Route::post('/admin/booking/{id}/cancel', [BookingController::class, 'cancelBooking'])->name('admin.booking.cancel');
-    Route::post('/admin/booking/{id}/finish', [BookingController::class, 'finishBooking'])->name('admin.booking.finish');
-
-    // Manajemen Pesanan Diterima (Accepted)
-    Route::get('/admin/pesanan-diterima', [BookingController::class, 'accepted'])->name('admin.accepted.index');
-    Route::post('/admin/pesanan-ditolak/{id}/kirim-refund', [BookingController::class, 'sendRefundNotification'])->name('admin.declined.send-refund');
 });
