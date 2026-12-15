@@ -48,7 +48,7 @@
                         <a class="nav-link {{ request()->is('/') ? 'active' : '' }}" href="/">HOME</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="#">ORDER</a>
+                        <a class="nav-link {{ request()->is('booking*') ? 'active' : '' }}" href="/booking">BOOKING</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link {{ request()->is('package*') ? 'active' : '' }}" href="/package">PACKAGE</a>
