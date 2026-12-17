@@ -10,7 +10,7 @@
 
 <style>
     body {
-        background-color: var(--main-dark, #25336B);
+        background-color: var(--main-blue);
     }
 
     .booking-banner {
@@ -24,7 +24,6 @@
         font-size: 36px;
         font-weight: 800;
         margin-bottom: 14px;
-        text-transform: lowercase;
     }
 
     .booking-steps {
@@ -46,7 +45,7 @@
     }
 
     .booking-form-box {
-        background-color: #1D2856;
+        background-color: var(--main-dark);
         border-radius: 24px;
         padding: 36px;
         color: #FFFFFF;
@@ -357,12 +356,11 @@
 
 {{-- Banner --}}
 <div class="booking-banner">
-    <h1>booking sesi foto</h1>
+    <h1>BUAT PESANANMU</h1>
     <div class="booking-steps">
-        <span>1. Paket</span>
-        <span class="active">2. Data dan jadwal</span>
-        <span>3. Bayar DP</span>
-        <span>4. Selesai</span>
+        <span class="active">1. Isi Form</span>
+        <span>2. Konfirmasi Pembayaran Uang Muka (DP)</span>
+        <span>3. Permintaan Pesanan Terkirim</span>
     </div>
 </div>
 
