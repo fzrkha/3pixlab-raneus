@@ -10,6 +10,7 @@ use App\Http\Controllers\PackageController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\ManageAdminController;
 use App\Http\Controllers\EventController;
+use App\Http\Controllers\ProfileController;
 
 // API Publik untuk Kalender & Validasi Kode Custom
 Route::get('/api/calendar-data', [MainController::class, 'calendarData'])->name('api.calendar');
@@ -62,4 +63,7 @@ Route::middleware(['auth', 'noCache'])->group(function () {
     Route::put('/admin/package/img/{id}', [PackageController::class, 'updateImage']);
     Route::put('/admin/package/img/{id}/utama', [PackageController::class, 'updateMainImage']);
     Route::resource('/admin/package', PackageController::class);
+
+    Route::get('/admin/profil', [ProfileController::class, 'index']);
+    Route::put('/admin/profil', [ProfileController::class, 'update']);
 });

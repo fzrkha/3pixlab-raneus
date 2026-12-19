@@ -34,7 +34,7 @@ class SesiController extends Controller
 
             return redirect('/admin');
         } else{
-            return redirect('/saya-admin')->withErrors('email dan password salah')->withInput();
+            return redirect('/login')->withErrors('email dan password salah')->withInput();
         }
     }
 
@@ -44,6 +44,6 @@ class SesiController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect('/saya-admin');
+        return redirect('/login');
     }
 }

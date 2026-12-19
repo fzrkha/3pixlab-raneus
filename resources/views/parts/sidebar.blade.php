@@ -140,7 +140,7 @@
                 <span>Laporan</span>
             </a>
 
-            <a href="#" class="sidebar-link">
+            <a href="/admin/profil" class="sidebar-link {{ request()->is('admin/profil*') ? 'active' : '' }}">
                 <i class="bi bi-person"></i>
                 <span>Profil Saya</span>
             </a>

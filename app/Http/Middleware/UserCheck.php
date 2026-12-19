@@ -25,7 +25,7 @@ class UserCheck
         if ($user->level == $roles) {
             return $next($request);
         } else {
-            return redirect('/saya-admin')->withErrors('Anda harus login terlebih dahulu');
+            return redirect('/login')->withErrors('Anda harus login terlebih dahulu');
         }
     }
 }
