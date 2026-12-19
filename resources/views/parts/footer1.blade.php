@@ -71,7 +71,7 @@
                 <div class="col-lg-4 mb-4">
                     <h2 class="footer-logo">3PIXLAB</h2>
                     <p>
-                        Jasa Foto Potret, Pasangan, Dan Keluarga.
+                        Sewa Studio Foto, dan Jasa Fotografi.
                     </p>
                 </div>
 
