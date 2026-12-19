@@ -287,7 +287,7 @@
                 </div>
             @empty
                 <div class="col-12 text-center">
-                    <p class="text-muted">
+                    <p class="text-light">
                         Belum ada paket reguler yang tersedia.
                     </p>
                 </div>
@@ -309,7 +309,7 @@
                             [
                                 'number' => 1,
                                 'title' => 'Hubungi Contact Person',
-                                'desc' => 'Ceritakan konsepmu, dan kebutuhanmu.'
+                                'desc' => 'Ceritakan konsep dan kebutuhanmu.'
                             ],
                             [
                                 'number' => 2,
@@ -319,12 +319,12 @@
                             [
                                 'number' => 3,
                                 'title' => 'Terima Kode Paket Custom',
-                                'desc' => 'Admin memberikanmu kode paket custom permintaanmu.'
+                                'desc' => 'Admin memberikanmu kode paket custom tersebut.'
                             ],
                             [
                                 'number' => 4,
                                 'title' => 'Pesan di Form',
-                                'desc' => 'Pilih paket custom dan masukkan kodenya pada form, lalu lakukan pembayaran untuk konfirmasi pesanan.'
+                                'desc' => 'Pilih paket custom dan masukkan kodenya pada form pemesanan.'
                             ],
                         ];
                     @endphp
@@ -354,18 +354,25 @@
 
                             <div class="contact-list">
 
+                                <a href="https://www.instagram.com/3pixlab/"
+                                    target="_blank"
+                                    class="contact-link">
+                                    <i class="bi bi-instagram"></i>
+                                    <span>@3pixlab</span>
+                                </a>
+
                                 <a href="https://wa.me/6285249917534"
                                     target="_blank"
                                     class="contact-link">
                                     <i class="bi bi-whatsapp"></i>
-                                    <span>+62 852-4991-7534</span>
+                                    <span>+62 852-4991-7534 (Admin Zauza)</span>
                                 </a>
 
-                                <a href="https://instagram.com/username"
+                                <a href="https://www.instagram.com/zra_photo_/"
                                     target="_blank"
                                     class="contact-link">
                                     <i class="bi bi-instagram"></i>
-                                    <span>@@username</span>
+                                    <span>@zra_photo (Admin Zauza)</span>
                                 </a>
 
                             </div>
