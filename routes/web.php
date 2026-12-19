@@ -15,17 +15,18 @@ use App\Http\Controllers\EventController;
 Route::get('/api/calendar-data', [MainController::class, 'calendarData'])->name('api.calendar');
 Route::get('/api/check-custom-code', [MainController::class, 'checkCustomCode'])->name('api.custom-code');
 
+Route::get('/', [MainController::class, 'index']);
+
+Route::get('/package', [MainController::class, 'package']);
+
+// Form Booking Pelanggan
+Route::get('/booking', [MainController::class, 'booking'])->name('booking.form');
+Route::post('/booking', [MainController::class, 'storeBooking'])->name('booking.store');
+Route::get('/booking/payment/{invoice}', [MainController::class, 'payment'])->name('booking.payment');
+
 Route::middleware('guest', 'noCache')->group(function () {
-    Route::get('/', [MainController::class, 'index']);
-    Route::get('/package', [MainController::class, 'package']);
-
-    // Form Booking Pelanggan
-    Route::get('/booking', [MainController::class, 'booking'])->name('booking.form');
-    Route::post('/booking', [MainController::class, 'storeBooking'])->name('booking.store');
-    Route::get('/booking/payment/{invoice}', [MainController::class, 'payment'])->name('booking.payment');
-
-    Route::get('/saya-admin', [SesiController::class, 'index'])->name('login');
-    Route::post('/saya-admin', [SesiController::class, 'login']);
+    Route::get('/login', [SesiController::class, 'index'])->name('login');
+    Route::post('/login', [SesiController::class, 'login']);
 });
 
 Route::middleware(['auth', 'noCache'])->group(function () {

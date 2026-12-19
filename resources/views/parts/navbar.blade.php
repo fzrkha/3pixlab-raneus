@@ -56,6 +56,12 @@
                     <li class="nav-item">
                         <a class="nav-link" href="#">CHECK</a>
                     </li>
+
+                    @if (Auth::check() && in_array(Auth::user()->level, ['admin', 'superadmin']))
+                        <li class="nav-item">
+                            <a href="/admin" class="nav-link active"><b>ADMIN</b></a>
+                        </li>
+                    @endif
                 </ul>
             </div>
 

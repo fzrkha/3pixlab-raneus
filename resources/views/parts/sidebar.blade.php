@@ -152,6 +152,11 @@
                 <span>Manajemen Admin</span>
             </a>
 
+            <a href="/" class="sidebar-link active">
+                <i class="bi bi-globe"></i>
+                <span><b>Website</b></span>
+            </a>
+
             <a href="/logout" class="sidebar-link">
                 <i class="bi bi-box-arrow-right"></i>
                 <span>Logout</span>
