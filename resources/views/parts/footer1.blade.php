@@ -43,6 +43,11 @@
             margin-bottom: 10px;
         }
 
+        .footer-main a {
+            text-decoration:none;
+            color:var(--main-blue);
+        }
+
         .footer-bottom {
             background-color: var(--main-pink);
             color: #FFFFFF;
@@ -72,7 +77,7 @@
 
                 <!-- Kontak -->
                 <div class="col-lg-4 mb-4">
-                    <h6>Kontak</h6>
+                    <h6>Alamat & Kontak</h6>
                     <p>
                         Jl. Jalur Sutera Bar. No. Kav. 21,
                         Panunggangan, Kec. Pinang,
@@ -80,17 +85,41 @@
                     </p>
 
                     <p>
-                        09.00 WIB - 17.00 WIB<br>
-                        +62 852-4991-7534
+                        09.00 WIB - 16.00 WIB
+                    </p>
+
+                    <p>
+                        <a href="https://www.instagram.com/3pixlab/"
+                                target="_blank">
+                            <i class="bi bi-instagram"></i>
+                            <span>@3pixlab</span>
+                        </a>
+                    </p>
+
+                    <p>
+                        <a href="https://wa.me/6285249917534"
+                                target="_blank">
+                            <i class="bi bi-whatsapp"></i>
+                            <span>+62 852-4991-7534 (Admin Zauza)</span>
+                        </a><br>
+
+                        <a href="https://www.instagram.com/zra_photo_/"
+                                target="_blank">
+                            <i class="bi bi-instagram"></i>
+                            <span>@zra_photo (Admin Zauza)</span>
+                        </a>
                     </p>
                 </div>
 
                 <!-- Kebijakan Refund -->
-                <div class="col-lg-4 mb-4">
-                    <h6>Kebijakan Refund DP</h6>
-                    <p>Booking Ditolak: 100%</p>
-                    <p>Dibatalkan Pihak Studio: 100%</p>
-                    <p>Dibatalkan Pihak Klien: 50%</p>
+                <div class="col-lg-4 mb-4 text-danger">
+                    <h6>Kebijakan Pemesanan</h6>
+                    <p>Uang Muka / DP (<i>Down Payment</i>): 30% dari harga asli</p>
+                    <p><b>Tidak Dapat Melakukan <i>Reschedule</i></b></p>
+                    <p>Pembatalan <i>Request Booking</i> oleh Pihak Klien: 100% Pengembalian Dana</p>
+                    <p>Pembatalan <i>Request Booking</i> oleh Pihak 3pixlab: 100% Pengembalian Dana</p>
+                    <p>Pembatalan <i>Booking</i> oleh Pihak Klien: <b>Tidak Ada Pengembalian Dana</b></p>
+                    <p>Pembatalan <i>Booking</i> oleh Pihak 3pixlab: 100% Pengembalian Dana</p>
                 </div>
 
             </div>

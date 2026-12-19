@@ -224,7 +224,7 @@
 <div class="package-banner">
     <div>
         <h1>PILIH PAKET YANG ANDA SUKAI</h1>
-        <p>beberapa pilihan paket yang mungkin anda sukai</p>
+        <p>pilihan paket yang mungkin anda sukai</p>
     </div>
 
     <ul class="nav package-tabs">
@@ -360,6 +360,8 @@
                                     <i class="bi bi-instagram"></i>
                                     <span>@3pixlab</span>
                                 </a>
+
+                                <hr>
 
                                 <a href="https://wa.me/6285249917534"
                                     target="_blank"
