@@ -3,7 +3,7 @@
         position: fixed;
         width: 55px;
         height: 55px;
-        bottom: 50px;
+        bottom: 60px;
         right: 25px;
         background-color: #25D366;
         color: #FFFFFF;

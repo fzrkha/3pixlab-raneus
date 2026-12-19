@@ -76,7 +76,7 @@
 
                 <!-- Kontak -->
                 <div class="col-lg-4 mb-4">
-                    <h6>Kontak</h6>
+                    <h6>Alamat</h6>
                     <p>
                         Jl. Jalur Sutera Bar. No. Kav. 21,
                         Panunggangan, Kec. Pinang,
@@ -86,6 +86,10 @@
                     <p>
                         09.00 WIB - 16.00 WIB
                     </p>
+                </div>
+
+                <div class="col-lg-4 mb-4">
+                    <h6>Kontak</h6>
 
                     <p>
                         <a href="https://www.instagram.com/3pixlab/"
@@ -109,18 +113,6 @@
                         </a>
                     </p>
                 </div>
-
-                <!-- Kebijakan Refund -->
-                <div class="col-lg-4 mb-4">
-                    <h6>Kebijakan Pemesanan</h6>
-                    <p>Uang Muka / DP (<i>Down Payment</i>): 30% dari harga asli</p>
-                    <p><b>Tidak Dapat Melakukan <i>Reschedule</i></b></p>
-                    <p>Pembatalan <i>Request Booking</i> oleh Pihak Klien: 100% Pengembalian Dana</p>
-                    <p>Pembatalan <i>Request Booking</i> oleh Pihak 3pixlab: 100% Pengembalian Dana</p>
-                    <p>Pembatalan <i>Booking</i> oleh Pihak Klien: <b>Tidak Ada Pengembalian Dana</b></p>
-                    <p>Pembatalan <i>Booking</i> oleh Pihak 3pixlab: 100% Pengembalian Dana</p>
-                </div>
-
             </div>
         </div>
 

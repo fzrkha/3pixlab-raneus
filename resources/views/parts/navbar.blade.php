@@ -2,6 +2,10 @@
         .navbar-main {
             background-color: #FFFFFF;
             border-bottom: 5px solid var(--main-blue);
+            margin: 15px 0 30px !important;
+            position: sticky;
+            top: 15px;
+            z-index: 1020;
         }
 
         .navbar-main .navbar-brand {
@@ -23,7 +27,7 @@
         }
     </style>
 
-    <nav class="navbar navbar-expand-lg navbar-main mt-3 mb-4 sticky-top">
+    <nav class="navbar navbar-expand-lg navbar-main">
         <div class="container-fluid px-4">
 
             <!-- Logo -->
