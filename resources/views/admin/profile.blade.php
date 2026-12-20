@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 @section('title', 'Profil Saya')
 @section('content')
@@ -101,6 +100,24 @@
             font-size: 12px;
         }
 
+        .qris-preview-box {
+            width: 210px;
+            height: 210px;
+            border: 2px dashed #CBD5E1;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            background-color: #F8FAFC;
+        }
+
+        .qris-preview-box img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
         @media (max-width: 991.98px) {
             .profile-content {
                 margin-left: 0;
@@ -163,7 +180,7 @@
         @endif
 
         {{-- Card Profil --}}
-        <div class="profile-card">
+        <div class="profile-card mb-4">
 
             <form action="/admin/profil"
                   method="POST"
@@ -306,10 +323,96 @@
 
         </div>
 
+        {{-- Card Pengaturan QRIS Statis Studio --}}
+        <div class="profile-card">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                <div>
+                    <h5 class="fw-bold mb-1" style="color: var(--main-blue);">
+                        <i class="bi bi-qr-code-scan me-1"></i> Pengaturan QRIS Statis Studio
+                    </h5>
+                    <p class="text-muted small mb-0">
+                        Unggah gambar QRIS e-wallet pribadi/studio statis Anda. Sistem otomatis membaca kode QRIS dan mengonversinya menjadi <strong>QRIS Dinamis</strong> sesuai nominal DP 50% setiap pelanggan.
+                    </p>
+                </div>
+
+                @if ($paymentSetting)
+                    <span class="badge bg-success rounded-pill px-3 py-2">
+                        <i class="bi bi-check-circle me-1"></i> QRIS Aktif
+                    </span>
+                @else
+                    <span class="badge bg-warning text-dark rounded-pill px-3 py-2">
+                        Belum Diatur
+                    </span>
+                @endif
+            </div>
+
+            <form action="{{ route('admin.profil.qris') }}" method="POST" enctype="multipart/form-data">
+                @csrf
+
+                <div class="row g-4 align-items-center">
+                    <div class="col-md-auto text-center">
+                        <div class="qris-preview-box mx-auto" id="qrisPreviewBox">
+                            @if ($paymentSetting && $paymentSetting->qris_image)
+                                <img src="{{ asset('img/' . $paymentSetting->qris_image) }}" id="qrisImagePreview" alt="QRIS Statis Studio">
+                            @else
+                                <img src="" id="qrisImagePreview" class="d-none" alt="Preview QRIS">
+                                <div id="qrisPlaceholder" class="text-muted small p-3">
+                                    <i class="bi bi-qr-code fs-1 d-block mb-1"></i>
+                                    Belum ada gambar QRIS
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+
+                    <div class="col-md profile-form">
+                        @if ($paymentSetting)
+                            <div class="alert alert-light border small mb-3">
+                                <div><strong>Merchant Terdaftar:</strong> {{ $paymentSetting->merchant_name }} ({{ $paymentSetting->merchant_city }})</div>
+                                <div class="text-muted">Terakhir diperbarui: {{ $paymentSetting->updated_at->format('d-m-Y H:i') }} WIB</div>
+                            </div>
+                        @endif
+
+                        <div class="mb-3">
+                            <label>Unggah Gambar QRIS Statis (JPG / PNG / WEBP)</label>
+                            <input type="file"
+                                   name="qris_image"
+                                   id="qrisFileInput"
+                                   class="form-control"
+                                   accept="image/jpeg,image/png,image/webp">
+                            <div id="qrisDecodeStatus" class="small mt-1 fw-semibold"></div>
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="mb-0">Payload String QRIS (Otomatis Terisi dari Gambar)</label>
+                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" id="btnTogglePayload">
+                                    Edit Manual
+                                </button>
+                            </div>
+                            <textarea name="qris_payload"
+                                      id="qrisPayloadInput"
+                                      rows="2"
+                                      class="form-control font-monospace"
+                                      placeholder="Otomatis terisi saat gambar QRIS diunggah (diawali 000201...)"
+                                      readonly
+                                      required>{{ old('qris_payload', $paymentSetting->qris_payload ?? '') }}</textarea>
+                        </div>
+
+                        <div class="d-flex justify-content-end">
+                            <button type="submit" id="btnSaveQris" class="btn-profile">
+                                <i class="bi bi-save me-1"></i> Simpan QRIS Statis
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+
     </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 
 <script>
     let cropper = null;
@@ -328,15 +431,12 @@
     const profilePreview = document.getElementById('profilePreview');
     const cropStatus = document.getElementById('cropStatus');
 
-    // Membuka pilihan gambar
     btnChoosePhoto.addEventListener('click', function () {
         profileInput.click();
     });
 
-    // Memilih gambar
     profileInput.addEventListener('change', function () {
         const file = this.files[0];
-
         if (!file) return;
 
         if (file.size > 5 * 1024 * 1024) {
@@ -357,7 +457,6 @@
         checkChanges();
 
         const reader = new FileReader();
-
         reader.onload = function (event) {
             cropImage.src = event.target.result;
             cropContainer.style.display = 'block';
@@ -373,19 +472,15 @@
                     viewMode: 1,
                     dragMode: 'move',
                     autoCropArea: 0.8,
-
                     responsive: true,
                     guides: true,
                     center: true,
                     background: false,
-
                     movable: true,
                     zoomable: true,
                     zoomOnWheel: true,
-
                     cropBoxMovable: false,
                     cropBoxResizable: false,
-
                     rotatable: false,
                     scalable: false
                 });
@@ -397,7 +492,6 @@
         reader.readAsDataURL(file);
     });
 
-    // Menerapkan hasil crop
     btnCrop.addEventListener('click', function () {
         if (!cropper) return;
 
@@ -434,17 +528,12 @@
         }, 'image/jpeg', 0.9);
     });
 
-    // Memeriksa perubahan data
     function checkChanges() {
-        const inputs = profileForm.querySelectorAll(
-            'input[name], textarea[name]'
-        );
-
+        const inputs = profileForm.querySelectorAll('input[name], textarea[name]');
         let changed = false;
 
         inputs.forEach(input => {
             if (input.name === 'profile_image') return;
-
             if (input.value !== input.dataset.originalValue) {
                 changed = true;
             }
@@ -454,19 +543,14 @@
             changed = true;
         }
 
-        // Foto yang belum selesai di-crop tidak boleh disimpan
         btnSave.disabled = !changed || cropper !== null;
     }
 
-    // Memantau perubahan input
-    profileForm.querySelectorAll(
-        'input[name], textarea[name]'
-    ).forEach(input => {
+    profileForm.querySelectorAll('input[name], textarea[name]').forEach(input => {
         input.addEventListener('input', checkChanges);
         input.addEventListener('change', checkChanges);
     });
 
-    // Mengirim hasil crop ke controller
     profileForm.addEventListener('submit', function (event) {
         if (cropper !== null) {
             event.preventDefault();
@@ -477,19 +561,104 @@
         if (croppedBlob) {
             event.preventDefault();
 
-            const croppedFile = new File(
-                [croppedBlob],
-                'profile.jpg',
-                { type: 'image/jpeg' }
-            );
-
+            const croppedFile = new File([croppedBlob], 'profile.jpg', { type: 'image/jpeg' });
             const dataTransfer = new DataTransfer();
             dataTransfer.items.add(croppedFile);
 
             croppedInput.files = dataTransfer.files;
-
             profileForm.submit();
         }
+    });
+
+    // =========================================================
+    // Pembacaan Otomatis Kode QRIS dari Gambar yang Diunggah
+    // =========================================================
+    const qrisFileInput = document.getElementById('qrisFileInput');
+    const qrisPayloadInput = document.getElementById('qrisPayloadInput');
+    const qrisDecodeStatus = document.getElementById('qrisDecodeStatus');
+    const qrisImagePreview = document.getElementById('qrisImagePreview');
+    const qrisPlaceholder = document.getElementById('qrisPlaceholder');
+    const btnTogglePayload = document.getElementById('btnTogglePayload');
+
+    btnTogglePayload.addEventListener('click', function () {
+        const isReadonly = qrisPayloadInput.hasAttribute('readonly');
+        if (isReadonly) {
+            qrisPayloadInput.removeAttribute('readonly');
+            qrisPayloadInput.focus();
+            this.textContent = 'Kunci Input';
+        } else {
+            qrisPayloadInput.setAttribute('readonly', 'readonly');
+            this.textContent = 'Edit Manual';
+        }
+    });
+
+    function decodeQrFromImage(img) {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Percobaan 1: Gambar penuh (skala maksimal 1000px)
+        const maxDim = 1000;
+        let w = img.naturalWidth;
+        let h = img.naturalHeight;
+        if (w > maxDim || h > maxDim) {
+            const ratio = Math.min(maxDim / w, maxDim / h);
+            w = Math.round(w * ratio);
+            h = Math.round(h * ratio);
+        }
+
+        canvas.width = w;
+        canvas.height = h;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+
+        let imageData = ctx.getImageData(0, 0, w, h);
+        let code = jsQR(imageData.data, w, h, { inversionAttempts: 'attemptBoth' });
+        if (code && code.data) return code.data;
+
+        // Percobaan 2: Area tengah gambar (untuk poster QRIS e-wallet yang punya header/footer)
+        const cropW = Math.round(img.naturalWidth * 0.8);
+        const cropH = Math.round(img.naturalHeight * 0.7);
+        const sx = Math.round((img.naturalWidth - cropW) / 2);
+        const sy = Math.round((img.naturalHeight - cropH) / 2);
+
+        canvas.width = cropW;
+        canvas.height = cropH;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, cropW, cropH);
+        ctx.drawImage(img, sx, sy, cropW, cropH, 0, 0, cropW, cropH);
+
+        imageData = ctx.getImageData(0, 0, cropW, cropH);
+        code = jsQR(imageData.data, cropW, cropH, { inversionAttempts: 'attemptBoth' });
+        return code ? code.data : null;
+    }
+
+    qrisFileInput.addEventListener('change', function () {
+        const file = this.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            qrisImagePreview.src = e.target.result;
+            qrisImagePreview.classList.remove('d-none');
+            if (qrisPlaceholder) qrisPlaceholder.classList.add('d-none');
+
+            const tempImg = new Image();
+            tempImg.onload = function () {
+                const decoded = decodeQrFromImage(tempImg);
+                if (decoded && decoded.startsWith('000201')) {
+                    qrisPayloadInput.value = decoded.trim();
+                    qrisDecodeStatus.className = 'small mt-1 fw-semibold text-success';
+                    qrisDecodeStatus.innerHTML = '<i class="bi bi-check-circle-fill"></i> Kode QRIS berhasil dibaca otomatis dari gambar!';
+                } else {
+                    qrisDecodeStatus.className = 'small mt-1 fw-semibold text-danger';
+                    qrisDecodeStatus.innerHTML = '<i class="bi bi-exclamation-triangle-fill"></i> QR Code pada gambar sulit terbaca otomatis. Silakan crop bagian QR saja atau klik "Edit Manual" untuk menempelkan kode QRIS.';
+                    qrisPayloadInput.removeAttribute('readonly');
+                }
+            };
+            tempImg.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
     });
 </script>
 

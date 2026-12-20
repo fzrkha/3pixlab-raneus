@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
 use Carbon\Carbon;
@@ -14,7 +15,9 @@ use App\Models\Booking;
 use App\Models\Event;
 use App\Models\MonthlySchedule;
 use App\Models\DailySchedule;
+use App\Models\PaymentSetting;
 use App\Mail\BookingInvoiceMail;
+use App\Services\QrisService;
 
 class MainController extends Controller
 {
@@ -131,6 +134,7 @@ class MainController extends Controller
 
         $pendingRequests = ReqBooking::with('package')
             ->where('status', 'request')
+            ->whereNotNull('paid_at')
             ->whereBetween('tanggal', [
                 $startOfMonth->toDateString(),
                 $endOfMonth->toDateString()
@@ -154,6 +158,7 @@ class MainController extends Controller
                 'waktu' => Carbon::parse($req->waktu)->format('H:i'),
                 'dp_nominal' => number_format($req->dp_nominal, 0, ',', '.'),
                 'package_name' => $req->package->package ?? '-',
+                'bukti_transfer_url' => $req->bukti_transfer ? asset('img/' . $req->bukti_transfer) : null,
             ];
         }
 
@@ -269,7 +274,7 @@ class MainController extends Controller
     }
 
     /**
-     * Simpan Pengajuan Booking Pelanggan + Kirim Invoice & Detail Otomatis ke Email
+     * Step 1: Simpan Data Booking Awal & Arahkan ke Halaman Pembayaran QRIS Dinamis
      */
     public function storeBooking(Request $request)
     {
@@ -357,10 +362,75 @@ class MainController extends Controller
             return back()->withErrors($result['error'])->withInput();
         }
 
-        /** @var ReqBooking $reqBooking */
-        $reqBooking = $result['reqBooking']->load('package');
+        return redirect()->route('booking.payment', ['invoice' => $result['reqBooking']->invoice]);
+    }
 
-        // Kirim Invoice & Detail Otomatis ke Email
+    /**
+     * Step 2: Halaman Pembayaran QRIS Dinamis & Unggah Bukti Transfer
+     */
+    public function payment(string $invoice)
+    {
+        $reqBooking = ReqBooking::with('package')->where('invoice', $invoice)->firstOrFail();
+
+        // Jika sudah mengunggah bukti transfer & menekan "Sudah Bayar", langsung ke halaman Invoice
+        if ($reqBooking->paid_at) {
+            return redirect()->route('booking.invoice', ['invoice' => $reqBooking->invoice]);
+        }
+
+        $paymentSetting = PaymentSetting::first();
+        $dynamicQris = null;
+        $qrisError = null;
+
+        if ($paymentSetting && !empty($paymentSetting->qris_payload)) {
+            try {
+                $dynamicQris = QrisService::convertStaticToDynamic(
+                    $paymentSetting->qris_payload,
+                    (int) $reqBooking->dp_nominal
+                );
+            } catch (\Throwable $e) {
+                $qrisError = $e->getMessage();
+            }
+        } else {
+            $qrisError = 'QRIS pembayaran belum dikonfigurasi oleh admin studio.';
+        }
+
+        return view('payment', compact('reqBooking', 'paymentSetting', 'dynamicQris', 'qrisError'));
+    }
+
+    /**
+     * Step 3: Terima Unggahan Bukti Transfer -> Kirim Email Invoice & Tampilkan Invoice
+     */
+    public function confirmPayment(Request $request, string $invoice)
+    {
+        $reqBooking = ReqBooking::with('package')->where('invoice', $invoice)->firstOrFail();
+
+        if ($reqBooking->paid_at) {
+            return redirect()->route('booking.invoice', ['invoice' => $reqBooking->invoice]);
+        }
+
+        $request->validate([
+            'bukti_transfer' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
+        ], [
+            'bukti_transfer.required' => 'Anda wajib mengunggah tangkapan layar bukti transfer terlebih dahulu.',
+            'bukti_transfer.image' => 'File bukti transfer harus berupa gambar (JPG, PNG, atau WEBP).',
+            'bukti_transfer.max' => 'Ukuran gambar bukti transfer maksimal 5 MB.',
+        ]);
+
+        $directory = public_path('img/bukti_transfer');
+        if (!File::exists($directory)) {
+            File::makeDirectory($directory, 0755, true);
+        }
+
+        $ext = $request->file('bukti_transfer')->getClientOriginalExtension() ?: 'jpg';
+        $filename = $reqBooking->invoice . '-' . Str::uuid() . '.' . $ext;
+        $request->file('bukti_transfer')->move($directory, $filename);
+
+        $reqBooking->update([
+            'bukti_transfer' => 'bukti_transfer/' . $filename,
+            'paid_at' => now(),
+        ]);
+
+        // Kirim Email Invoice, Detail Pesanan & Pemberitahuan Menunggu Konfirmasi Admin
         try {
             Mail::to($reqBooking->email)->send(new BookingInvoiceMail($reqBooking));
         } catch (\Throwable $e) {
@@ -368,14 +438,21 @@ class MainController extends Controller
         }
 
         return redirect()
-            ->route('booking.payment', ['invoice' => $reqBooking->invoice])
-            ->with('booking_notified', "Booking berhasil dibuat! Invoice dan detail pesanan juga telah dikirim secara otomatis ke email {$reqBooking->email}.");
+            ->route('booking.invoice', ['invoice' => $reqBooking->invoice])
+            ->with('payment_submitted', "Bukti transfer berhasil diunggah! Invoice dan detail pesanan juga telah dikirim ke email {$reqBooking->email}.");
     }
 
-    public function payment(string $invoice)
+    /**
+     * Step 4: Tampilkan Invoice & Detail Pesanan di Layar Pelanggan
+     */
+    public function invoice(string $invoice)
     {
-        $reqBooking = ReqBooking::with('package')->where('invoice', $invoice)->firstOrFail();
+        $reqBooking = ReqBooking::with(['package', 'booking'])->where('invoice', $invoice)->firstOrFail();
 
-        return view('payment', compact('reqBooking'));
+        if (!$reqBooking->paid_at) {
+            return redirect()->route('booking.payment', ['invoice' => $reqBooking->invoice]);
+        }
+
+        return view('invoice', compact('reqBooking'));
     }
 }

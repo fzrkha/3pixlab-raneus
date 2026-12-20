@@ -7,12 +7,16 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
+use App\Models\PaymentSetting;
+use App\Services\QrisService;
 
 class ProfileController extends Controller
 {
     public function index()
     {
-        return view('admin.profile');
+        $paymentSetting = PaymentSetting::first();
+
+        return view('admin.profile', compact('paymentSetting'));
     }
 
     public function update(Request $request)
@@ -59,22 +63,17 @@ class ProfileController extends Controller
             }
 
             $filename = Str::uuid() . '.jpg';
-
-            // Simpan foto baru
             $request->file('profile_image')->move($directory, $filename);
 
             $newProfilePath = 'profile/' . $pengguna->username . '/' . $filename;
-
             $pengguna->profile = $newProfilePath;
         }
 
         try {
             $pengguna->save();
         } catch (\Throwable $e) {
-            // Hapus file baru jika penyimpanan database gagal
             if ($newProfilePath) {
                 $newFile = public_path('img/' . $newProfilePath);
-
                 if (File::exists($newFile)) {
                     File::delete($newFile);
                 }
@@ -83,17 +82,12 @@ class ProfileController extends Controller
             throw $e;
         }
 
-        // Hapus foto lama setelah database berhasil diperbarui
         if (
             $newProfilePath &&
             $oldProfile &&
-            str_starts_with(
-                $oldProfile,
-                'profile/' . $pengguna->username . '/'
-            )
+            str_starts_with($oldProfile, 'profile/' . $pengguna->username . '/')
         ) {
             $oldFile = public_path('img/' . $oldProfile);
-
             if (File::exists($oldFile)) {
                 File::delete($oldFile);
             }
@@ -101,5 +95,55 @@ class ProfileController extends Controller
 
         return redirect('/admin/profil')
             ->with('success', 'Profil berhasil diperbarui!');
+    }
+
+    /**
+     * Simpan Gambar & Payload QRIS Statis Studio
+     */
+    public function updateQris(Request $request)
+    {
+        $request->validate([
+            'qris_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'qris_payload' => 'required|string|max:2000',
+        ], [
+            'qris_payload.required' => 'Kode QRIS tidak terbaca. Pastikan gambar QRIS jelas atau tempelkan string payload QRIS secara manual.',
+        ]);
+
+        try {
+            $info = QrisService::validateAndExtractInfo($request->qris_payload);
+        } catch (\Throwable $e) {
+            return back()->withErrors(['qris_payload' => $e->getMessage()])->withInput();
+        }
+
+        $setting = PaymentSetting::first() ?? new PaymentSetting();
+        $oldImage = $setting->qris_image;
+        $newImagePath = null;
+
+        if ($request->hasFile('qris_image')) {
+            $directory = public_path('img/qris');
+            if (!File::exists($directory)) {
+                File::makeDirectory($directory, 0755, true);
+            }
+
+            $ext = $request->file('qris_image')->getClientOriginalExtension() ?: 'png';
+            $filename = 'qris-static-' . Str::uuid() . '.' . $ext;
+            $request->file('qris_image')->move($directory, $filename);
+
+            $newImagePath = 'qris/' . $filename;
+            $setting->qris_image = $newImagePath;
+        }
+
+        $setting->qris_payload = trim($request->qris_payload);
+        $setting->merchant_name = $info['merchant_name'];
+        $setting->merchant_city = $info['merchant_city'];
+        $setting->updated_by = Auth::user()->username;
+        $setting->save();
+
+        if ($newImagePath && $oldImage && File::exists(public_path('img/' . $oldImage))) {
+            File::delete(public_path('img/' . $oldImage));
+        }
+
+        return redirect('/admin/profil')
+            ->with('success', "QRIS Statis berhasil disimpan ({$info['merchant_name']} - {$info['merchant_city']}) dan siap dikonversi otomatis ke nominal DP pelanggan!");
     }
 }

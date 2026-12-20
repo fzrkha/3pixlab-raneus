@@ -20,10 +20,12 @@ Route::get('/', [MainController::class, 'index']);
 
 Route::get('/package', [MainController::class, 'package']);
 
-// Form Booking Pelanggan
+// Form Booking, Pembayaran QRIS Dinamis & Invoice Pelanggan
 Route::get('/booking', [MainController::class, 'booking'])->name('booking.form');
 Route::post('/booking', [MainController::class, 'storeBooking'])->name('booking.store');
 Route::get('/booking/payment/{invoice}', [MainController::class, 'payment'])->name('booking.payment');
+Route::post('/booking/payment/{invoice}', [MainController::class, 'confirmPayment'])->name('booking.payment.confirm');
+Route::get('/booking/invoice/{invoice}', [MainController::class, 'invoice'])->name('booking.invoice');
 
 Route::middleware('guest', 'noCache')->group(function () {
     Route::get('/login', [SesiController::class, 'index'])->name('login');
@@ -66,4 +68,5 @@ Route::middleware(['auth', 'noCache'])->group(function () {
 
     Route::get('/admin/profil', [ProfileController::class, 'index']);
     Route::put('/admin/profil', [ProfileController::class, 'update']);
+    Route::post('/admin/profil/qris', [ProfileController::class, 'updateQris'])->name('admin.profil.qris');
 });

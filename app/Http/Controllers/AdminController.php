@@ -13,7 +13,10 @@ class AdminController extends Controller
     {
         $today = now()->toDateString();
 
-        $pendingCount = ReqBooking::where('status', 'request')->count();
+        $pendingCount = ReqBooking::where('status', 'request')
+            ->whereNotNull('paid_at')
+            ->count();
+
         $activeBookingCount = Booking::where('status', 'accepted')
             ->where('status1', 'ongoing')
             ->count();
@@ -23,6 +26,7 @@ class AdminController extends Controller
 
         $recentRequests = ReqBooking::with('package')
             ->where('status', 'request')
+            ->whereNotNull('paid_at')
             ->when($searchName !== '', function ($query) use ($searchName) {
                 $query->where('nama', 'like', "%{$searchName}%");
             })

@@ -25,9 +25,15 @@ class ReqBooking extends Model
         'tanggal',
         'waktu',
         'dp_nominal',
+        'bukti_transfer',
+        'paid_at',
         'id_package',
         'status',
         'created_at'
+    ];
+
+    protected $casts = [
+        'paid_at' => 'datetime',
     ];
 
     public function package()

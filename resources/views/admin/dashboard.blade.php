@@ -333,6 +333,7 @@
                                                 'dp_nominal' => number_format($dpNominal, 0, ',', '.'),
                                                 'sisa_pelunasan' => number_format($sisaPelunasan, 0, ',', '.'),
                                                 'package_name' => $req->package->package ?? '-',
+                                                'bukti_transfer_url' => $req->bukti_transfer ? asset('img/' . $req->bukti_transfer) : null,
                                             ];
                                         @endphp
                                         <button type="button"
@@ -535,6 +536,16 @@
                         </td>
                     </tr>
                     <tr><td class="fw-bold">Nominal DP</td><td class="fw-bold text-danger" id="mdlDp">-</td></tr>
+                    <tr>
+                    <td class="fw-bold">Bukti Transfer</td>
+                    <td>
+                        <div id="mdlBuktiEmpty" class="text-muted small">Tidak ada lampiran</div>
+                        <a href="#" id="mdlBuktiLink" target="_blank" rel="noopener noreferrer" class="d-none">
+                            <img id="mdlBuktiImg" src="" alt="Bukti Transfer DP" class="img-thumbnail rounded-3" style="max-height: 150px;">
+                            <div class="small text-primary mt-1"><i class="bi bi-zoom-in"></i> Klik untuk perbesar</div>
+                        </a>
+                    </td>
+                </tr>
                 </table>
 
                 <div class="mb-3">
@@ -640,6 +651,21 @@ function openRequestModal(req) {
 
     const modal = new bootstrap.Modal(document.getElementById('modalDetailRequest'));
     modal.show();
+
+    const buktiLink = document.getElementById('mdlBuktiLink');
+    const buktiImg = document.getElementById('mdlBuktiImg');
+    const buktiEmpty = document.getElementById('mdlBuktiEmpty');
+
+    if (req.bukti_transfer_url) {
+        buktiImg.src = req.bukti_transfer_url;
+        buktiLink.href = req.bukti_transfer_url;
+        buktiLink.classList.remove('d-none');
+        buktiEmpty.classList.add('d-none');
+    } else {
+        buktiImg.src = '';
+        buktiLink.classList.add('d-none');
+        buktiEmpty.classList.remove('d-none');
+    }
 }
 
 // Saat klik Accept Pesanan -> langsung buka wa.me & submit form (kirim email otomatis)
