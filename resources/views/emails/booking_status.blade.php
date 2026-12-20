@@ -19,6 +19,7 @@
             'cancelled' => 'JADWAL BOOKING DIBATALKAN',
             default => 'UPDATE STATUS BOOKING',
         };
+        $refundNominal = (int) ($extra['refund_nominal'] ?? 0);
     @endphp
 
     <div style="max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 14px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.08);">
@@ -33,7 +34,7 @@
             @if ($statusType === 'accepted')
                 <p>Pengajuan booking sesi foto Anda telah <strong>DITERIMA</strong> oleh admin. Berikut detail jadwal yang telah dikonfirmasi:</p>
             @elseif ($statusType === 'declined')
-                <p>Mohon maaf, pengajuan booking Anda belum dapat kami terima. Berikut rincian penolakan dan pengembalian dana DP Anda:</p>
+                <p>Mohon maaf, pengajuan booking Anda belum dapat kami proses. Berikut rincian penolakan/pembatalan dan pengembalian dana DP Anda:</p>
             @elseif ($statusType === 'cancelled')
                 <p>Kami informasikan bahwa jadwal booking sesi foto Anda telah <strong>DIBATALKAN</strong>. Berikut rincian pembatalan dan ketentuan refund DP:</p>
             @endif
@@ -65,7 +66,7 @@
                         $sisa = max(0, $hargaPaket - $dpNominal);
                     @endphp
                     <tr>
-                        <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; color: #64748b;">DP Terbayar</td>
+                        <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; color: #64748b;">DP 30% Terbayar</td>
                         <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; text-align: right; font-weight: bold; color: #16A34A;">Rp{{ number_format($dpNominal, 0, ',', '.') }}</td>
                     </tr>
                     <tr>
@@ -79,10 +80,13 @@
                     </tr>
                 @elseif ($statusType === 'cancelled')
                     <tr>
-                        <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; color: #64748b;">Nominal Refund DP</td>
+                        <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; color: #64748b;">Ketentuan Refund DP</td>
                         <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; text-align: right; font-weight: bold; color: #DC2626;">
-                            Rp{{ number_format((int) ($extra['refund_nominal'] ?? 0), 0, ',', '.') }}
-                            ({{ ($extra['pihak_pembatal'] ?? 'klien') === 'klien' ? '50% DP - Batal Klien' : '100% DP - Batal Studio' }})
+                            @if (($extra['pihak_pembatal'] ?? 'klien') === 'klien')
+                                Rp0 (DP Tidak Dikembalikan — Batal Klien)
+                            @else
+                                Rp{{ number_format($refundNominal, 0, ',', '.') }} (100% DP — Batal Studio)
+                            @endif
                         </td>
                     </tr>
                 @endif
@@ -93,9 +97,13 @@
                 {{ $extra['alasan'] ?? $booking->response ?? '-' }}
             </div>
 
-            @if (in_array($statusType, ['declined', 'cancelled']))
-                <p style="margin-top: 16px; font-size: 13px; color: #475569;">
-                    Tim admin kami akan segera memproses pengembalian dana (refund) sesuai nominal di atas. Terima kasih.
+            @if ($statusType === 'declined' || ($statusType === 'cancelled' && $refundNominal > 0))
+                <p style="margin-top: 16px; font-size: 13px; color: #475569; line-height: 1.6;">
+                    Mohon informasikan dan kirimkan <strong>nomor rekening, nomor e-wallet, atau QR e-wallet</strong> Anda melalui WhatsApp admin agar kami dapat segera memproses pengembalian dana (refund) Anda. Terima kasih.
+                </p>
+            @elseif ($statusType === 'cancelled')
+                <p style="margin-top: 16px; font-size: 13px; color: #475569; line-height: 1.6;">
+                    Sesuai kebijakan pembatalan booking yang sedang berjalan dari pihak pelanggan, dana DP tidak dapat dikembalikan. Terima kasih atas pengertiannya.
                 </p>
             @endif
         </div>

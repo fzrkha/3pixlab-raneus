@@ -331,7 +331,7 @@
                         <i class="bi bi-qr-code-scan me-1"></i> Pengaturan QRIS Statis Studio
                     </h5>
                     <p class="text-muted small mb-0">
-                        Unggah gambar QRIS e-wallet pribadi/studio statis Anda. Sistem otomatis membaca kode QRIS dan mengonversinya menjadi <strong>QRIS Dinamis</strong> sesuai nominal DP 50% setiap pelanggan.
+                        Unggah gambar QRIS e-wallet pribadi/studio statis Anda. Sistem otomatis membaca kode QRIS dan mengonversinya menjadi <strong>QRIS Dinamis</strong> sesuai nominal DP 30% setiap pelanggan.
                     </p>
                 </div>
 

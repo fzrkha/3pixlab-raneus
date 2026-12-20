@@ -27,6 +27,10 @@ Route::get('/booking/payment/{invoice}', [MainController::class, 'payment'])->na
 Route::post('/booking/payment/{invoice}', [MainController::class, 'confirmPayment'])->name('booking.payment.confirm');
 Route::get('/booking/invoice/{invoice}', [MainController::class, 'invoice'])->name('booking.invoice');
 
+// Check Invoice & Pengajuan Pembatalan oleh Pelanggan
+Route::get('/check', [MainController::class, 'checkInvoice'])->name('booking.check');
+Route::post('/check/cancel', [MainController::class, 'requestCancelBooking'])->name('booking.check.cancel');
+
 Route::middleware('guest', 'noCache')->group(function () {
     Route::get('/login', [SesiController::class, 'index'])->name('login');
     Route::post('/login', [SesiController::class, 'login']);
@@ -42,6 +46,7 @@ Route::middleware(['auth', 'noCache'])->group(function () {
     Route::get('/admin/booking', [BookingController::class, 'index'])->name('admin.booking.index');
     Route::post('/admin/booking/{id}/cancel', [BookingController::class, 'cancelBooking'])->name('admin.booking.cancel');
     Route::post('/admin/booking/{id}/finish', [BookingController::class, 'finishBooking'])->name('admin.booking.finish');
+    Route::post('/admin/booking/{id}/update-completion', [BookingController::class, 'updateCompletion'])->name('admin.booking.updateCompletion');
 
     // Aksi Terima / Tolak Request Booking (Dipanggil dari Dashboard Admin)
     Route::post('/admin/request/{id}/accept', [BookingController::class, 'acceptRequest'])->name('admin.request.accept');

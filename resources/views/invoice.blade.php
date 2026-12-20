@@ -76,7 +76,7 @@
                         <strong>Rp{{ number_format($hargaPaket, 0, ',', '.') }}</strong>
                     </div>
                     <div class="d-flex justify-content-between mb-2">
-                        <span>DP 50% (Bukti Transfer Terunggah)</span>
+                        <span>DP 30% (Bukti Transfer Terunggah)</span>
                         <strong class="text-success">Rp{{ number_format($dpNominal, 0, ',', '.') }}</strong>
                     </div>
                     <hr class="my-2">
@@ -108,6 +108,9 @@
                     <button type="button" onclick="window.print()" class="btn btn-outline-secondary rounded-pill px-4">
                         <i class="bi bi-printer me-1"></i> Cetak Invoice
                     </button>
+                    <a href="{{ route('booking.check', ['invoice' => $reqBooking->invoice]) }}" class="btn btn-outline-primary rounded-pill px-4">
+                        <i class="bi bi-search me-1"></i> Check Status Invoice
+                    </a>
                     <a href="{{ url('/') }}" class="btn text-white rounded-pill px-4" style="background-color: var(--main-pink);">
                         Kembali ke Beranda
                     </a>

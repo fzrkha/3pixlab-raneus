@@ -39,7 +39,7 @@
                     <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; text-align: right; font-weight: bold;">Rp{{ number_format($hargaPaket, 0, ',', '.') }}</td>
                 </tr>
                 <tr>
-                    <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; color: #64748b;">DP 50% (Terunggah)</td>
+                    <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; color: #64748b;">DP 30% (Terunggah)</td>
                     <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; text-align: right; font-weight: bold; color: #16A34A;">Rp{{ number_format($dpNominal, 0, ',', '.') }}</td>
                 </tr>
                 <tr>
@@ -59,9 +59,9 @@
             </table>
 
             <div style="text-align: center; margin: 24px 0;">
-                <a href="{{ route('booking.invoice', ['invoice' => $reqBooking->invoice]) }}"
+                <a href="{{ route('booking.check', ['invoice' => $reqBooking->invoice]) }}"
                    style="display: inline-block; background-color: #E63F89; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 24px; font-weight: bold; font-size: 14px;">
-                    Lihat Invoice Online
+                    Cek Status Invoice Online
                 </a>
             </div>
 

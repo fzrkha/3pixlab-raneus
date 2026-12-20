@@ -399,13 +399,13 @@
 
                         {{-- Dropdown Paket Reguler --}}
                         <div class="col-md-8" id="regulerPackageWrapper">
-                            <label>Pilih Paket Reguler</label>
+                            <label>Pilih Paket</label>
                             <select name="id_package" id="selectRegulerPackage" class="form-select booking-input" required>
                                 <option value="" data-nama="-" data-dp="0">-- Pilih Paket --</option>
                                 @foreach ($regulerPackages as $pkg)
                                     <option value="{{ $pkg->id_package }}"
                                         data-nama="{{ $pkg->package }}"
-                                        data-dp="{{ (int) round($pkg->price * 0.5) }}"
+                                        data-dp="{{ (int) round($pkg->price * 0.3) }}"
                                         {{ (string) old('id_package', $selectedPackageId) === (string) $pkg->id_package ? 'selected' : '' }}>
                                         {{ $pkg->package }} - Rp{{ number_format($pkg->price, 0, ',', '.') }}
                                     </option>
@@ -585,7 +585,7 @@
                         <span id="summaryAlamat">-</span>
                     </div>
                     <div class="summary-row mb-3">
-                        <span>Nominal DP (50%)</span>
+                        <span>Nominal DP (30%)</span>
                         <span id="summaryDp" style="color: var(--main-pink, #E63F89); font-size: 16px;">Rp. 0,-</span>
                     </div>
 

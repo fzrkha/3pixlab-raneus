@@ -16,8 +16,11 @@ use App\Models\Event;
 use App\Models\MonthlySchedule;
 use App\Models\DailySchedule;
 use App\Models\PaymentSetting;
+use App\Models\Pengguna;
 use App\Mail\BookingInvoiceMail;
+use App\Mail\CustomerCancellationMail;
 use App\Services\QrisService;
+
 
 class MainController extends Controller
 {
@@ -67,7 +70,7 @@ class MainController extends Controller
                 'nama' => $package->package,
                 'deskripsi' => $package->desc_package,
                 'price' => $package->price,
-                'dp_nominal' => (int) round($package->price * 0.5),
+                'dp_nominal' => (int) round($package->price * 0.3),
             ]
         ]);
     }
@@ -330,7 +333,7 @@ class MainController extends Controller
             }
 
             $package = Package::findOrFail($request->id_package);
-            $dpNominal = (int) round($package->price * 0.5);
+            $dpNominal = (int) round($package->price * 0.3);
 
             do {
                 $idReqbook = 'RQ' . strtoupper(Str::random(5));
@@ -372,7 +375,6 @@ class MainController extends Controller
     {
         $reqBooking = ReqBooking::with('package')->where('invoice', $invoice)->firstOrFail();
 
-        // Jika sudah mengunggah bukti transfer & menekan "Sudah Bayar", langsung ke halaman Invoice
         if ($reqBooking->paid_at) {
             return redirect()->route('booking.invoice', ['invoice' => $reqBooking->invoice]);
         }
@@ -430,7 +432,6 @@ class MainController extends Controller
             'paid_at' => now(),
         ]);
 
-        // Kirim Email Invoice, Detail Pesanan & Pemberitahuan Menunggu Konfirmasi Admin
         try {
             Mail::to($reqBooking->email)->send(new BookingInvoiceMail($reqBooking));
         } catch (\Throwable $e) {
@@ -454,5 +455,131 @@ class MainController extends Controller
         }
 
         return view('invoice', compact('reqBooking'));
+    }
+
+    /**
+     * Halaman Check Invoice untuk Pelanggan
+     */
+    public function checkInvoice(Request $request)
+    {
+        $invoiceQuery = strtoupper(trim((string) $request->query('invoice', '')));
+        $reqBooking = null;
+        $bookingStatusKey = null;
+        $notFound = false;
+
+        if ($invoiceQuery !== '') {
+            $reqBooking = ReqBooking::with(['package', 'booking.laporanTransaksi'])
+                ->where('invoice', $invoiceQuery)
+                ->first();
+
+            if (!$reqBooking) {
+                $notFound = true;
+            } else {
+                $bookingStatusKey = $this->resolveCustomerBookingStatus($reqBooking);
+            }
+        }
+
+        $adminWaNumber = '6285249917534';
+
+        return view('check', compact(
+            'invoiceQuery',
+            'reqBooking',
+            'bookingStatusKey',
+            'notFound',
+            'adminWaNumber'
+        ));
+    }
+
+    /**
+     * Proses Pengajuan Pembatalan oleh Pelanggan (Kirim Email Otomatis ke Admin)
+     */
+    public function requestCancelBooking(Request $request)
+    {
+        $request->validate([
+            'invoice' => 'required|string|exists:req_bookings,invoice',
+            'alasan_pembatalan' => 'required|string|max:1000',
+        ], [
+            'invoice.required' => 'Kode invoice tidak valid.',
+            'invoice.exists' => 'Kode invoice tidak ditemukan.',
+            'alasan_pembatalan.required' => 'Alasan pembatalan wajib diisi sebelum mengonfirmasi pembatalan.',
+        ]);
+
+        $reqBooking = ReqBooking::with(['package', 'booking.laporanTransaksi'])
+            ->where('invoice', strtoupper(trim($request->invoice)))
+            ->firstOrFail();
+
+        $statusKey = $this->resolveCustomerBookingStatus($reqBooking);
+
+        if (!in_array($statusKey, ['menunggu_verifikasi', 'diterima_berjalan'], true)) {
+            return redirect()
+                ->route('booking.check', ['invoice' => $reqBooking->invoice])
+                ->withErrors(['alasan_pembatalan' => 'Status booking saat ini sudah tidak dapat dibatalkan.']);
+        }
+
+        $cancelType = $statusKey === 'menunggu_verifikasi' ? 'request_verifikasi' : 'booking_berjalan';
+
+        $adminEmails = Pengguna::whereIn('level', ['superadmin', 'admin'])
+            ->whereNotNull('email')
+            ->pluck('email')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        if (empty($adminEmails) && config('mail.from.address')) {
+            $adminEmails = [config('mail.from.address')];
+        }
+
+        if (!empty($adminEmails)) {
+            try {
+                Mail::to($adminEmails)->send(
+                    new CustomerCancellationMail($reqBooking, $cancelType, $request->alasan_pembatalan)
+                );
+            } catch (\Throwable $e) {
+                Log::error("Gagal kirim email pembatalan pelanggan {$reqBooking->invoice}: " . $e->getMessage());
+            }
+        }
+
+        return redirect()
+            ->route('booking.check', ['invoice' => $reqBooking->invoice])
+            ->with(
+                'cancel_submitted',
+                'Permintaan pembatalan Anda telah dikirim otomatis ke email dan WhatsApp admin. Tim admin akan segera mengecek dan memproses pembatalan pesanan Anda.'
+            );
+    }
+
+    /**
+     * Menentukan 5 Kategori Status Booking untuk Pelanggan
+     */
+    private function resolveCustomerBookingStatus(ReqBooking $reqBooking): string
+    {
+        if (!$reqBooking->paid_at) {
+            return 'belum_bayar';
+        }
+
+        $booking = $reqBooking->booking;
+
+        if (!$booking) {
+            return 'menunggu_verifikasi';
+        }
+
+        if ($booking->status === 'declined') {
+            return 'ditolak';
+        }
+
+        if ($booking->status === 'accepted' && $booking->status1 === 'ongoing') {
+            return 'diterima_berjalan';
+        }
+
+        if ($booking->status === 'accepted' && $booking->status1 === 'cleared') {
+            $laporan = $booking->laporanTransaksi;
+            if ($laporan && $laporan->status === 'failed') {
+                return 'dibatalkan';
+            }
+
+            return 'selesai';
+        }
+
+        return 'menunggu_verifikasi';
     }
 }

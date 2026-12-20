@@ -11,7 +11,7 @@
 
                 <div class="text-center mb-3">
                     <span class="badge rounded-pill px-3 py-2 mb-2" style="background-color: var(--main-pink);">
-                        Pembayaran DP 50% via QRIS Dinamis
+                        Pembayaran DP 30% via QRIS
                     </span>
                     <h4 class="fw-bold mb-1" style="color: var(--main-blue);">Selesaikan Pembayaran DP</h4>
                     <p class="text-muted small mb-0">

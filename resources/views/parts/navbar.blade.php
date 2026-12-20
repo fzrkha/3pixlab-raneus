@@ -1,4 +1,4 @@
-    <style>
+<style>
         .navbar-main {
             background-color: #FFFFFF;
             border-bottom: 5px solid var(--main-blue);
@@ -31,7 +31,7 @@
         <div class="container-fluid px-4">
 
             <!-- Logo -->
-            <a class="navbar-brand fw-bold" href="#">
+            <a class="navbar-brand fw-bold" href="/">
                 3PIXLAB
             </a>
 
@@ -58,7 +58,7 @@
                         <a class="nav-link {{ request()->is('package*') ? 'active' : '' }}" href="/package">PACKAGE</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="#">CHECK</a>
+                        <a class="nav-link {{ request()->is('check*') ? 'active' : '' }}" href="{{ route('booking.check') }}">CHECK</a>
                     </li>
 
                     @if (Auth::check() && in_array(Auth::user()->level, ['admin', 'superadmin']))

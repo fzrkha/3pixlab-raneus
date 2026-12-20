@@ -709,8 +709,8 @@ document.getElementById('dashFormTolak').addEventListener('submit', function (e)
                 `*No. Invoice:* ${activeRequestItem.invoice}\n` +
                 `*Paket:* ${activeRequestItem.package_name}\n` +
                 `*Jadwal Diajukan:* ${activeRequestItem.tanggal_formatted} pukul ${activeRequestItem.waktu} WIB\n` +
-                `*Alasan Penolakan:* ${alasan}\n\n` +
-                `Anda berhak mendapatkan *Refund 100% DP* sebesar *Rp${activeRequestItem.dp_nominal}*. Tim admin kami akan segera memproses pengembalian dana Anda. Terima kasih atas pengertiannya.`;
+                `*Alasan Penolakan/Pembatalan:* ${alasan}\n\n` +
+                `Anda berhak mendapatkan *Refund 100% DP* sebesar *Rp${activeRequestItem.dp_nominal}*. Mohon kirimkan *nomor rekening, nomor e-wallet, atau QR e-wallet* Anda agar tim admin kami dapat segera memproses pengembalian dana Anda. Terima kasih atas pengertiannya.`;
 
             window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(waText)}`, '_blank', 'noopener,noreferrer');
         }
