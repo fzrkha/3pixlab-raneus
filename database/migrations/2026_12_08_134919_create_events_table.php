@@ -22,7 +22,8 @@ return new class extends Migration
 
             $table->enum('jenis_event', [
                 'individu',
-                'perusahaan'
+                'perusahaan',
+                'fotografer'
             ]);
 
             $table->time('waktu');

@@ -82,82 +82,141 @@
         }
     }
 
+
     /* Gallery Section */
     .gallery-section {
         background-color: var(--main-pink, #E63F89);
-        padding: 45px 7%;
+        padding: 55px 5%;
     }
 
     .gallery-grid {
-        max-width: 850px;
+        max-width: 1100px;
         margin: auto;
         display: grid;
         grid-template-columns: 1fr 1.2fr 1fr;
-        grid-template-rows: 180px 180px;
-        gap: 35px;
+        grid-template-rows: 430px 270px;
+        gap: 45px;
         align-items: center;
     }
 
     .gallery-item {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 0;
+    }
+
+    /* Ukuran frame foto portrait */
+    .gallery-frame {
         position: relative;
-        width: 100%;
-        height: 100%;
-        padding: 8px;
+        height: 400px;
+        aspect-ratio: 3 / 4;
+        max-width: 100%;
     }
 
-    .gallery-item img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
+    /* Foto tengah dibuat sedikit lebih besar */
+    .gallery-item:nth-child(2) .gallery-frame {
+        height: 430px;
+    }
+
+    /* Foto landscape */
+    .gallery-item:nth-child(4) .gallery-frame {
+        height: 250px;
+        aspect-ratio: 5 / 3;
+    }
+
+    .gallery-frame img {
         display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
     }
 
-    /* Sudut dekorasi foto */
-    .gallery-item::before,
-    .gallery-item::after {
+    /* Dekorasi sudut */
+    .gallery-frame::before,
+    .gallery-frame::after {
         content: '';
         position: absolute;
-        width: 15px;
-        height: 15px;
+        width: 22px;
+        height: 22px;
         pointer-events: none;
+        z-index: 2;
     }
 
-    .gallery-item::before {
-        top: 0;
-        right: 0;
+    .gallery-frame::before {
+        top: -8px;
+        right: -8px;
         border-top: 2px solid white;
         border-right: 2px solid white;
     }
 
-    .gallery-item::after {
-        bottom: 0;
-        left: 0;
+    .gallery-frame::after {
+        bottom: -8px;
+        left: -8px;
         border-bottom: 2px solid white;
         border-left: 2px solid white;
     }
 
+    /* Posisi foto */
     .gallery-item:nth-child(1) {
         grid-column: 1;
         grid-row: 1;
-        height: 150px;
     }
 
     .gallery-item:nth-child(2) {
         grid-column: 2;
         grid-row: 1;
-        height: 190px;
     }
 
     .gallery-item:nth-child(3) {
         grid-column: 3;
         grid-row: 1;
-        height: 150px;
     }
 
     .gallery-item:nth-child(4) {
         grid-column: 2;
         grid-row: 2;
-        height: 150px;
+    }
+
+    /* Responsive */
+    @media (max-width: 575.98px) {
+        .gallery-section {
+            padding: 35px 15px;
+        }
+
+        .gallery-grid {
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 210px 210px;
+            gap: 25px 15px;
+        }
+
+        .gallery-frame {
+            height: 180px;
+        }
+
+        .gallery-item:nth-child(2) .gallery-frame {
+            height: 200px;
+        }
+
+        .gallery-item:nth-child(4) .gallery-frame {
+            height: 130px;
+        }
+
+        .gallery-item:nth-child(3) {
+            grid-column: 1;
+            grid-row: 2;
+        }
+
+        .gallery-item:nth-child(4) {
+            grid-column: 2;
+            grid-row: 2;
+        }
+
+        .gallery-frame::before,
+        .gallery-frame::after {
+            width: 16px;
+            height: 16px;
+        }
     }
 
     /* Cara Pesan */
@@ -192,40 +251,6 @@
     }
 
     @media (max-width: 575.98px) {
-        .gallery-section {
-            padding: 35px 15px;
-        }
-
-        .gallery-grid {
-            grid-template-columns: 1fr 1fr;
-            grid-template-rows: 150px 180px 150px;
-            gap: 20px;
-        }
-
-        .gallery-item:nth-child(1) {
-            grid-column: 1;
-            grid-row: 1;
-            height: 130px;
-        }
-
-        .gallery-item:nth-child(2) {
-            grid-column: 2;
-            grid-row: 1;
-            height: 150px;
-        }
-
-        .gallery-item:nth-child(3) {
-            grid-column: 1;
-            grid-row: 2;
-            height: 150px;
-        }
-
-        .gallery-item:nth-child(4) {
-            grid-column: 2;
-            grid-row: 2;
-            height: 150px;
-        }
-
         .order-section {
             padding: 65px 25px;
         }
@@ -273,28 +298,38 @@
     </div>
 </section>
 
+
 {{-- Gallery Section --}}
 <section class="gallery-section">
     <div class="gallery-grid">
 
         <div class="gallery-item">
-            <img src="{{ asset('img/gallery1.jpg') }}" alt="Gallery 1">
+            <div class="gallery-frame">
+                <img src="{{ asset('img/gallery1.jpeg') }}" alt="Gallery 1">
+            </div>
         </div>
 
         <div class="gallery-item">
-            <img src="{{ asset('img/gallery2.jpg') }}" alt="Gallery 2">
+            <div class="gallery-frame">
+                <img src="{{ asset('img/gallery2.jpeg') }}" alt="Gallery 2">
+            </div>
         </div>
 
         <div class="gallery-item">
-            <img src="{{ asset('img/gallery3.jpg') }}" alt="Gallery 3">
+            <div class="gallery-frame">
+                <img src="{{ asset('img/gallery3.jpeg') }}" alt="Gallery 3">
+            </div>
         </div>
 
         <div class="gallery-item">
-            <img src="{{ asset('img/gallery4.jpg') }}" alt="Gallery 4">
+            <div class="gallery-frame">
+                <img src="{{ asset('img/gallery4.jpeg') }}" alt="Gallery 4">
+            </div>
         </div>
 
     </div>
 </section>
+
 
 
 {{-- Cara Pesan --}}
